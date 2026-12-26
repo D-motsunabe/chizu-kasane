@@ -124,6 +124,18 @@ aside .btn{min-height:38px}
  #layers{max-height:240px}
  .leaflet-control-attribution{font-size:9px;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+
+[hidden]{display:none!important}
+/* 印の箱はどこでも同じ大きさにする */
+aside input[type=checkbox]{width:18px;height:18px;flex:none;margin:0 2px 0 0;accent-color:var(--main);cursor:pointer}
+#figs .sm{display:flex;align-items:center;gap:4px;font-size:13px}
+/* 向き付きの現在地 */
+.me{position:relative}
+.me .cone{position:absolute;left:50%;top:50%;width:0;height:0;margin-left:-11px;margin-top:-34px;border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:28px solid rgba(43,123,255,.45);transform-origin:50% 34px;display:none}
+.me.dir .cone{display:block}
+#offbox .bar{height:8px;background:#d6deec;border-radius:4px;overflow:hidden;margin:6px 0}
+#offbox .bar i{display:block;height:100%;width:0;background:var(--main)}
+#offinfo{font-size:12px;color:#4a5263;margin:4px 0}
 </style>
 </head>
 <body>
@@ -138,6 +150,14 @@ aside .btn{min-height:38px}
 <label class="row rl">谷の暗さ<input type="range" id="rdark" min="0" max="100" aria-label="赤色立体地図の谷の暗さ"></label>
 <label class="row rl">等高線の間隔<select id="cint" aria-label="等高線の間隔"><option value="auto">ズームに合わせる</option><option value="0.5">0.5 m</option><option value="1">1 m</option><option value="2">2 m</option><option value="5">5 m</option><option value="10">10 m</option><option value="20">20 m</option><option value="50">50 m</option></select></label>
 <p class="hint">赤は右へ寄せるほど坂の差がはっきりし、谷は左へ寄せるほど明るい。等高線は5本ごとに太い。</p>
+</details>
+<details class="sub" data-k="off" id="offbox"><summary>オフライン用に地図を保存</summary>
+<p class="hint">いま印を付けている地図を、画面に見えている範囲だけ、今のズームから最大まで端末に保存する。電波のない山でも、保存した範囲は見られる。</p>
+<button class="btn ghost" id="offcount" type="button">この範囲の大きさを調べる</button>
+<div id="offinfo"></div>
+<button class="btn go" id="offgo" type="button" hidden>保存する</button>
+<div class="bar" hidden><i></i></div>
+<button class="btn ghost" id="offclear" type="button">保存した地図を消す</button>
 </details>
 <details class="sub" data-k="turl"><summary>タイルの URL を足す</summary>
 <input type="text" id="turl" placeholder="https://…/{z}/{x}/{y}.png">
@@ -316,7 +336,7 @@ const MultiTile=L.GridLayer.extend({
  createTile(c,done){const cv=document.createElement('canvas');cv.width=cv.height=256;const ctx=cv.getContext('2d');
   const o=this.options,s=Math.min(c.z,o.max),f=2**(c.z-s),x=Math.floor(c.x/f),y=Math.floor(c.y/f),w=256/f,sx=(c.x-x*f)*w,sy=(c.y-y*f)*w;
   ctx.imageSmoothingEnabled=f<4;
-  Promise.all(o.urls.map(u=>new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=u.replace('{z}',s).replace('{x}',x).replace('{y}',y)})))
+  Promise.all(o.urls.map(u=>new Promise(r=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>r(im);im.onerror=()=>r(null);im.src=u.replace('{z}',s).replace('{x}',x).replace('{y}',y)})))
    .then(ims=>{ims.slice().reverse().forEach(im=>{if(im)ctx.drawImage(im,sx,sy,w,w,0,0,256,256)});done(null,cv)});
   return cv}
 });
@@ -353,11 +373,11 @@ const syncTiles=()=>{
  const n=S.layers.length;
  for(const id in TL)if(!S.layers.find(s=>s.id===id)){map.removeLayer(TL[id]);delete TL[id]}
  S.layers.forEach((s,i)=>{const d=info(s);let l=TL[s.id];
-  if(s.on){if(!l)l=TL[s.id]=d.kind==='dem'?new RedRelief({maxZoom:20,attribution:d.att,src:DEMSRC[d.src]}):d.kind==='ctr'?new Contour({maxZoom:20,attribution:d.att,src:DEMSRC[d.src]}):d.url.includes('|')?new MultiTile({maxZoom:20,attribution:d.att,urls:d.url.split('|'),max:d.max}):L.tileLayer(d.url,{maxNativeZoom:d.max,maxZoom:20,attribution:d.att});if(!map.hasLayer(l))l.addTo(map);l.setOpacity(s.op);l.setZIndex(n-i)}
+  if(s.on){if(!l)l=TL[s.id]=d.kind==='dem'?new RedRelief({maxZoom:20,attribution:d.att,src:DEMSRC[d.src]}):d.kind==='ctr'?new Contour({maxZoom:20,attribution:d.att,src:DEMSRC[d.src]}):d.url.includes('|')?new MultiTile({maxZoom:20,attribution:d.att,urls:d.url.split('|'),max:d.max}):L.tileLayer(d.url,{maxNativeZoom:d.max,maxZoom:20,attribution:d.att,crossOrigin:true});if(!map.hasLayer(l))l.addTo(map);l.setOpacity(s.op);l.setZIndex(n-i)}
   else if(l&&map.hasLayer(l))map.removeLayer(l)});
  save()};
 const renderLayers=()=>{const n=S.layers.length;
- $('layers').innerHTML=S.layers.map((s,i)=>{const d=info(s);return `<li class="${s.on?'on':''}" data-i="${i}"><div class="lr"><label class="row nm"><input type="checkbox" data-a="on" ${s.on?'checked':''}><span>${esc(d.name)}</span></label><button class="mv" type="button" data-a="up" aria-label="${esc(d.name)}を上へ" ${i?'':'disabled'}>▲</button><button class="mv" type="button" data-a="down" aria-label="${esc(d.name)}を下へ" ${i<n-1?'':'disabled'}>▼</button>${s.custom?`<button class="x" type="button" data-a="del" aria-label="${esc(d.name)}を消す">×</button>`:''}</div>${s.on?`<input type="range" data-a="op" min="0" max="100" value="${Math.round(s.op*100)}" aria-label="${esc(d.name)}の濃さ">`:''}</li>`}).join('')};
+ $('layers').innerHTML=S.layers.map((s,i)=>{const d=info(s);return `<li class="${s.on?'on':''}" data-i="${i}"><div class="lr"><label class="row nm"><input type="checkbox" data-a="on" ${s.on?'checked':''}><span title="${esc(d.name)}">${esc(d.name)}</span></label><button class="mv" type="button" data-a="up" aria-label="${esc(d.name)}を上へ" ${i?'':'disabled'}>▲</button><button class="mv" type="button" data-a="down" aria-label="${esc(d.name)}を下へ" ${i<n-1?'':'disabled'}>▼</button>${s.custom?`<button class="x" type="button" data-a="del" aria-label="${esc(d.name)}を消す">×</button>`:''}</div>${s.on?`<input type="range" data-a="op" min="0" max="100" value="${Math.round(s.op*100)}" aria-label="${esc(d.name)}の濃さ">`:''}</li>`}).join('')};
 $('layers').addEventListener('click',e=>{const a=e.target.dataset.a,li=e.target.closest('li');if(!li||!a)return;const i=+li.dataset.i,L2=S.layers;
  if(a==='up'&&i>0)[L2[i-1],L2[i]]=[L2[i],L2[i-1]];
  else if(a==='down'&&i<L2.length-1)[L2[i+1],L2[i]]=[L2[i],L2[i+1]];
@@ -565,7 +585,7 @@ const drawPins2=()=>{for(const id in PM){map.removeLayer(PM[id]);delete PM[id]}
   m.on('popupopen',e=>{const i=e.popup.getElement()?.querySelector('input');if(i)setTimeout(()=>i.focus(),30)});
   m.on('dragend',()=>{const ll=m.getLatLng();p.lat=ll.lat;p.lng=ll.lng;save()});PM[p.id]=m});
  renderPins()};
-const renderPins=()=>{$('pinall').checked=!S.pinsOff;$('pins').innerHTML=S.pins.map(p=>`<li data-id="${p.id}" class="${p.hide?'off':''}"><input type="checkbox" data-a="show" ${p.hide?'':'checked'} aria-label="${esc(p.name||'名前なし')}を地図に出す"><button class="pgo" type="button" data-a="go">${esc(p.name||'名前なし')}</button><button class="x" type="button" data-a="del" aria-label="${esc(p.name||'名前なし')}のピンを消す">×</button></li>`).join('')};
+const renderPins=()=>{$('pinall').checked=!S.pinsOff;$('pins').innerHTML=S.pins.map(p=>`<li data-id="${p.id}" class="${p.hide?'off':''}"><input type="checkbox" data-a="show" ${p.hide?'':'checked'} aria-label="${esc(p.name||'名前なし')}を地図に出す"><button class="pgo" type="button" data-a="go" title="${esc(p.name||'名前なし')}">${esc(p.name||'名前なし')}</button><button class="x" type="button" data-a="del" aria-label="${esc(p.name||'名前なし')}のピンを消す">×</button></li>`).join('')};
 $('pins').addEventListener('click',e=>{const li=e.target.closest('li[data-id]'),a=e.target.dataset.a;if(!li||!a)return;const p=S.pins.find(x=>x.id===li.dataset.id);if(!p)return;
  if(a==='go'){map.setView([p.lat,p.lng],Math.max(map.getZoom(),17));PM[p.id]?.openPopup()}
  else if(a==='show'){p.hide=!e.target.checked;drawPins2();save()}
@@ -596,17 +616,54 @@ let lastPin=0;
  ['pointerup','pointercancel'].forEach(n=>el.addEventListener(n,()=>{clear();if(lp){const id=lp.id;lp=null;setTimeout(()=>PM[id]?.openPopup(),400)}}));
  map.on('movestart zoomstart',clear)})();
 const LocCtl=L.Control.extend({options:{position:'topleft'},onAdd(){const b=L.DomUtil.create('button','locbtn');b.type='button';b.textContent='現在地';L.DomEvent.disableClickPropagation(b);b.addEventListener('click',()=>toggleLoc(b));return b}});
-let locWatch=null,locMk=null,locCirc=null,locFirst=true;
-const toggleLoc=b=>{if(locWatch!==null){navigator.geolocation.clearWatch(locWatch);locWatch=null;b.classList.remove('on');if(locMk){map.removeLayer(locMk);map.removeLayer(locCirc);locMk=locCirc=null}return}
+let locWatch=null,locMk=null,locCirc=null,locFirst=true,heading=null,orientOn=false;
+/* 向き：iPhone は webkitCompassHeading、Android は deviceorientationabsolute の alpha から。歩いているときは GPS の進む向きも使う */
+const setHeading=h=>{heading=h;const el=locMk?.getElement()?.querySelector('.me');if(!el)return;el.classList.toggle('dir',h!=null);if(h!=null)el.querySelector('.cone').style.transform=`rotate(${h}deg)`};
+const onOrient=e=>{let h=null;if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;else if(e.absolute&&typeof e.alpha==='number')h=360-e.alpha;
+ if(h==null)return;h=(h+(screen.orientation?.angle||0)+360)%360;setHeading(h)};
+const startOrient=()=>{if(orientOn)return;orientOn=true;
+ if('ondeviceorientationabsolute' in window)window.addEventListener('deviceorientationabsolute',onOrient);else window.addEventListener('deviceorientation',onOrient);
+ /* iPhone は向きを使ってよいか聞く（許されるまで向きは届かない） */
+ try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().catch(()=>{})}catch(e){}};
+const stopOrient=()=>{orientOn=false;window.removeEventListener('deviceorientationabsolute',onOrient);window.removeEventListener('deviceorientation',onOrient);heading=null};
+const toggleLoc=b=>{if(locWatch!==null){navigator.geolocation.clearWatch(locWatch);locWatch=null;stopOrient();b.classList.remove('on');if(locMk){map.removeLayer(locMk);map.removeLayer(locCirc);locMk=locCirc=null}return}
  if(!navigator.geolocation){msg('この端末では現在地が取れない');return}
- b.classList.add('on');locFirst=true;msg('現在地を探している');
+ b.classList.add('on');locFirst=true;msg('現在地を探している');startOrient();
  locWatch=navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude],acc=p.coords.accuracy;
-  if(!locMk){locMk=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[22,22],iconAnchor:[11,11]}),interactive:false,zIndexOffset:900}).addTo(map);locCirc=L.circle(ll,{radius:acc,color:'#2b7bff',weight:1,fillOpacity:.12,interactive:false}).addTo(map)}
+  if(!locMk){locMk=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"><div class="cone"></div></div>',iconSize:[22,22],iconAnchor:[11,11]}),interactive:false,zIndexOffset:900}).addTo(map);locCirc=L.circle(ll,{radius:acc,color:'#2b7bff',weight:1,fillOpacity:.12,interactive:false}).addTo(map);setHeading(heading)}
   else{locMk.setLatLng(ll);locCirc.setLatLng(ll).setRadius(acc)}
+  if(!orientOn&&p.coords.heading!=null&&!isNaN(p.coords.heading)&&(p.coords.speed||0)>.5)setHeading(p.coords.heading);
   if(locFirst){map.setView(ll,Math.max(map.getZoom(),17));locFirst=false;msg(`現在地（誤差 ${Math.round(acc)} m）`)}},
-  e=>{msg(e.code===1?'現在地を使うのが許されていない。ブラウザの設定で位置情報を許す':'現在地が取れなかった');b.classList.remove('on');navigator.geolocation.clearWatch(locWatch);locWatch=null},
+  e=>{msg(e.code===1?'現在地を使うのが許されていない。ブラウザの設定で位置情報を許す':'現在地が取れなかった');b.classList.remove('on');navigator.geolocation.clearWatch(locWatch);locWatch=null;stopOrient()},
   {enableHighAccuracy:true,maximumAge:5000,timeout:20000})};
 new LocCtl().addTo(map);
+
+/* オフライン。サービスワーカーがページと地図のタイルを端末に残し、電波がないときはそこから出す */
+const TCACHE='chizu-tiles-v1';
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+const tilesFor=(b,z,size)=>{const n=2**z*256/size,f=v=>Math.max(0,Math.min(n-1,v));
+ const x0=f(Math.floor((b.getWest()+180)/360*n)),x1=f(Math.floor((b.getEast()+180)/360*n));
+ const ty=lat=>{const l=lat*Math.PI/180;return f(Math.floor((1-Math.log(Math.tan(l)+1/Math.cos(l))/Math.PI)/2*n))};
+ const out=[];for(let x=x0;x<=x1;x++)for(let y=ty(b.getNorth());y<=ty(b.getSouth());y++)out.push([x,y]);return out};
+const offList=()=>{const b=map.getBounds(),z0=Math.max(12,Math.round(map.getZoom())),urls=new Set();
+ S.layers.filter(s=>s.on).forEach(s=>{const d=info(s);
+  if(d.src){const src=DEMSRC[d.src],lz=Math.log2(src.size/256),us=src.urls||[src.url];
+   for(let z=z0;z<=src.max+lz;z++){const s2=Math.min(src.max,z-lz);tilesFor(b,s2,src.size).forEach(([x,y])=>us.forEach(u=>urls.add(u.replace('{z}',s2).replace('{x}',x).replace('{y}',y))))}}
+  else{const us=d.url.split('|');for(let z=z0;z<=(d.max||18);z++)tilesFor(b,z,256).forEach(([x,y])=>us.forEach(u=>urls.add(u.replace('{z}',z).replace('{x}',x).replace('{y}',y))))}});
+ return [...urls]};
+let offUrls=[];
+$('offcount').addEventListener('click',()=>{if(!('caches' in window)){$('offinfo').textContent='この開き方では保存できない。https://d-motsunabe.github.io/chizu-kasane/ で開くと使える';return}
+ offUrls=offList();const n=offUrls.length;
+ if(!n){$('offinfo').textContent='保存できる地図に印が付いていない';$('offgo').hidden=true;return}
+ if(n>6000){$('offinfo').textContent=`${n} 枚になって多すぎる。もう少し寄るか、印を付ける地図を減らしてほしい（6000 枚まで）`;$('offgo').hidden=true;return}
+ $('offinfo').textContent=`${n} 枚、およそ ${Math.max(1,Math.round(n*0.025))} MB。保存してよければ下を押す`;$('offgo').hidden=false});
+$('offgo').addEventListener('click',async()=>{const c=await caches.open(TCACHE),bar=$('offbox').querySelector('.bar'),fill=bar.querySelector('i');
+ $('offgo').hidden=true;bar.hidden=false;let done=0,fail=0,i=0;const n=offUrls.length;
+ const work=async()=>{while(i<n){const u=offUrls[i++];try{if(!(await c.match(u))){const r=await fetch(u,{mode:'cors'});if(r.ok)await c.put(u,r);else if(r.status!==404)fail++}}catch(e){fail++}
+  done++;if(done%10===0||done===n){fill.style.width=(done/n*100)+'%';$('offinfo').textContent=`保存している：${done} / ${n}`}}};
+ await Promise.all([work(),work(),work(),work()]);
+ $('offinfo').textContent=fail?`保存した。${fail} 枚は取れなかった（電波を確かめてもう一度押すと、足りない分だけ取る）`:'保存した。この範囲は電波がなくても見られる';setTimeout(()=>{bar.hidden=true},1500)});
+$('offclear').addEventListener('click',async()=>{if(!('caches' in window))return;if(!confirm('保存した地図を全部消す？'))return;await caches.delete(TCACHE);$('offinfo').textContent='保存した地図を消した'});
 
 /* 起動 */
 renderLayers();syncTiles();changed();
