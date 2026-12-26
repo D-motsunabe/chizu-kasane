@@ -353,6 +353,10 @@ if(!S.layers){const b0=S.base||'sekishoku',base=b0==='sekishoku'?'red05':b0,top=
 if(!S.layers.find(x=>x.id==='ctr05'))S.layers.unshift({id:'ctr05',on:true,op:1});
 if(!S.layers.find(x=>x.id==='red05')){const k=S.layers.findIndex(x=>x.id==='red1m'),r1=S.layers[k];S.layers.splice(Math.max(0,k),0,{id:'red05',on:r1?r1.on:true,op:r1?r1.op:1},{id:'cs05',on:false,op:1});if(r1)r1.on=false}
 LAYERS0.forEach(l=>{if(!S.layers.find(x=>x.id===l.id))S.layers.push({id:l.id,on:false,op:1})});
+/* 全国Q地図の標高タイルは、地図が主な中身の公開サイトで使うには Q地図への申請が要る（https://qchizu.jp/reprint/）。
+   公開しているページ（github.io）では出さず、家の PC で開いたときだけ使う */
+const PUBLIC=/\.github\.io$/.test(location.hostname);
+if(PUBLIC)S.layers=S.layers.filter(s=>!['red1m','ctr1m'].includes(s.id));
 S.layers=S.layers.filter(s=>s.custom||def(s.id));
 const IMG={};
 const idb=new Promise(res=>{try{const r=indexedDB.open('chizu-kasane',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
@@ -646,7 +650,7 @@ const tilesFor=(b,z,size)=>{const n=2**z*256/size,f=v=>Math.max(0,Math.min(n-1,v
  const ty=lat=>{const l=lat*Math.PI/180;return f(Math.floor((1-Math.log(Math.tan(l)+1/Math.cos(l))/Math.PI)/2*n))};
  const out=[];for(let x=x0;x<=x1;x++)for(let y=ty(b.getNorth());y<=ty(b.getSouth());y++)out.push([x,y]);return out};
 const offList=()=>{const b=map.getBounds(),z0=Math.max(12,Math.round(map.getZoom())),urls=new Set();
- S.layers.filter(s=>s.on).forEach(s=>{const d=info(s);
+ S.layers.filter(s=>s.on).forEach(s=>{const d=info(s);if(d.src==='q1m'||(d.url||'').includes('qchizu.jp'))return;/* Q地図は一括で保存しない */
   if(d.src){const src=DEMSRC[d.src],lz=Math.log2(src.size/256),us=src.urls||[src.url];
    for(let z=z0;z<=src.max+lz;z++){const s2=Math.min(src.max,z-lz);tilesFor(b,s2,src.size).forEach(([x,y])=>us.forEach(u=>urls.add(u.replace('{z}',s2).replace('{x}',x).replace('{y}',y))))}}
   else{const us=d.url.split('|');for(let z=z0;z<=(d.max||18);z++)tilesFor(b,z,256).forEach(([x,y])=>us.forEach(u=>urls.add(u.replace('{z}',z).replace('{x}',x).replace('{y}',y))))}});
