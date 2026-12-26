@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>図を重ねる</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@900&family=M+PLUS+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* 色と字は 色と字.md（A 藍）に従う。主役 #1F3F73、土台 #EDF1F8、差し色 #E8892B */
+:root{--main:#1F3F73;--base:#EDF1F8;--accent:#E8892B;--ink:#1B1B1B;--line:#CBD5E6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;font:15px/1.6 "M PLUS 2",system-ui,sans-serif;color:var(--ink);background:var(--base)}
+h1,h2,h3{font-family:"M PLUS 1p",system-ui,sans-serif;font-weight:900;line-height:1.2;margin:0}
+button,input,select{font:inherit}
+.top{background:var(--main);color:#fff;display:flex;align-items:center;gap:18px;padding:10px 18px;flex:none}
+.top h1{font-size:22px}
+#msg{font-size:14px}
+.wrap{flex:1;display:flex;min-height:0}
+aside{width:300px;flex:none;overflow-y:auto;padding:6px 16px 28px;border-right:1px solid var(--line)}
+aside h2{font-size:16px;color:var(--main);margin:20px 0 8px}
+aside h3{font-size:14px;color:var(--main);margin:14px 0 6px}
+.btn{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;font-weight:700;cursor:pointer;width:100%;margin:0 0 8px}
+.ghost{border:2px solid var(--main);background:transparent;color:var(--main)}
+.go{border:0;background:var(--accent);color:#fff}
+.go.on{background:var(--main)}
+.ghost.on{background:var(--main);color:#fff}
+.btn:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hint{font-size:13px;color:#4a5263;margin:0 0 8px}
+ul,ol{list-style:none;margin:0;padding:0}
+#figs{max-height:200px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
+#figs li{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;margin-bottom:4px;background:#fff;border:1px solid var(--line)}
+#figs li.on{border:2px solid var(--main)}
+#figs .nm{flex:1;text-align:left;background:none;border:0;padding:4px 0;cursor:pointer;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#figs .none{background:none;border:0;color:#4a5263;font-size:13px}
+.sm{font-size:13px;display:flex;align-items:center;gap:3px;white-space:nowrap}
+.x{border:0;background:none;color:#7a2b2b;font-size:18px;cursor:pointer;width:32px;height:32px;border-radius:6px}
+.x:hover{background:#f3dede}
+#pts li{display:flex;align-items:center;gap:8px;font-size:14px;padding:3px 0}
+#pts .n{width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;flex:none}
+#pts .n.pend{background:#fff;color:var(--accent);border:2px solid var(--accent)}
+#pts .e{flex:1}
+#layers li{background:#fff;border:1px solid var(--line);border-radius:8px;padding:2px 6px 4px 8px;margin-bottom:4px}
+#layers li.on{border:2px solid var(--main)}
+#layers .lr{display:flex;align-items:center;gap:2px}
+#layers .nm{flex:1;margin:0;font-size:14px;min-width:0}
+#layers input[type=range]{display:block;margin:0 0 4px}
+.mv{border:0;background:none;color:var(--main);width:30px;height:32px;border-radius:6px;cursor:pointer;font-size:12px}
+.mv:disabled{opacity:.25;cursor:default}
+.mv:hover:not(:disabled){background:#E3E9F4}
+#fit{font-size:14px;margin:8px 0;padding:8px 10px;background:#fff;border-radius:8px;border-left:4px solid var(--main)}
+label.row{display:flex;align-items:center;gap:8px;margin:4px 0;cursor:pointer}
+label.rl{font-size:13px;margin-top:10px}label.rl input,label.rl select{flex:1}label.rl select{font:inherit;padding:3px 4px;border:1px solid #b9c4d8;border-radius:6px;background:#fff}
+input[type=range]{width:100%;accent-color:var(--main)}
+input[type=checkbox],input[type=radio]{accent-color:var(--main);width:18px;height:18px}
+details{margin-top:8px;font-size:14px}
+details input[type=text]{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:14px;margin:6px 0}
+#pdfbox{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:14px}
+#pdfbox input{width:64px;padding:4px;border:1px solid var(--line);border-radius:6px}
+.panes{flex:1;display:flex;min-width:0}
+#figpane,#map{flex:1;min-width:0;height:100%}
+#figpane{background:#D5DBE6;border-right:3px solid var(--main)}
+.pairing .leaflet-grab,.pairing .leaflet-container{cursor:crosshair}
+.pin{width:30px;height:30px;border-radius:50%;background:var(--accent);border:3px solid #fff;color:#fff;font:700 14px/24px "M PLUS 2",sans-serif;text-align:center;box-shadow:0 1px 5px rgba(0,0,0,.6)}
+.pin.pend{background:#fff;color:var(--accent);border-color:var(--accent)}
+.mpin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--main);border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.55)}
+.mpin::after{content:"";position:absolute;left:6px;top:6px;width:8px;height:8px;border-radius:50%;background:#fff}
+.leaflet-tooltip.pinlabel{background:#fff;border:1px solid var(--main);color:var(--main);font:700 13px/1.3 "M PLUS 2",sans-serif;padding:2px 7px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.leaflet-tooltip.pinlabel::before{display:none}
+.pinpop{display:flex;flex-direction:column;gap:6px;min-width:190px;font:500 13px/1.4 "M PLUS 2",sans-serif}
+.pinpop input{font:inherit;padding:6px 8px;border:1px solid #b9c4d8;border-radius:6px}
+.pinpop .el{color:#556}
+.pinpop button{font:inherit;font-weight:700;padding:5px;border-radius:6px;border:1px solid var(--main);background:#fff;color:var(--main);cursor:pointer}
+.placing .leaflet-grab,.placing .leaflet-container{cursor:crosshair}
+#pins{list-style:none;margin:0 0 8px;padding:0 4px 0 0;max-height:210px;overflow-y:auto;overscroll-behavior:contain}
+#pins:empty{display:none}
+#pins li.off .pgo{color:#99a}
+#pins li input{margin:0;width:16px;height:16px;flex:none;cursor:pointer}
+label.pinall{font-size:13px}
+label.srcl{display:block;font-size:13px;margin-top:10px}
+#fsrc{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-size:13px;padding:6px 8px;border:1px solid #b9c4d8;border-radius:6px;resize:vertical}
+#srclinks{font-size:13px;margin:4px 0 0;word-break:break-all}
+#srclinks a{color:var(--main)}
+#pins li{display:flex;align-items:center;gap:6px;padding:6px 8px;margin:0 0 4px;background:#fff;border-radius:8px;border:1px solid #d6deec}
+#pins li .pgo{flex:1;text-align:left;background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:2px 0}
+#pins li .x{background:none;border:0;font:700 16px/1 sans-serif;color:#889;cursor:pointer;padding:4px}
+img.ov{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none!important;max-height:none!important;pointer-events:none;user-select:none}
+.leaflet-container{font-family:"M PLUS 2",system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 左の欄を短くする：欄ごとに畳め、長い一覧は中でスクロールする */
+details.sec{border-bottom:1px solid var(--line);padding:2px 0 8px}
+details.sec>summary{list-style:none;cursor:pointer;font-size:16px;font-weight:900;color:var(--main);margin:12px 0 8px;display:flex;align-items:center;gap:6px}
+details.sec>summary::-webkit-details-marker,details.sub>summary::-webkit-details-marker{display:none}
+details.sec>summary::before,details.sub>summary::before{content:"▸";font-size:12px;transition:transform .15s}
+details.sec[open]>summary::before,details.sub[open]>summary::before{transform:rotate(90deg)}
+details.sub{margin:6px 0}
+details.sub>summary{list-style:none;cursor:pointer;font-size:13px;font-weight:700;color:var(--main);display:flex;align-items:center;gap:6px;padding:4px 0}
+aside .btn{min-height:38px}
+#layers{max-height:300px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
+#layers .nm span{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;max-width:180px}
+#pts{max-height:170px;overflow-y:auto;overscroll-behavior:contain}
+.hint{font-size:12px!important}
+
+/* スマホ：地図を画面いっぱいにし、左の欄は「メニュー」で下から出す。点を合わせるときは図を上、地図を下に並べる */
+#menubtn{display:none}
+.locbtn{background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:6px;font:700 13px/1 "M PLUS 2",sans-serif;color:var(--main);padding:8px 10px;cursor:pointer}
+.locbtn.on{background:var(--main);color:#fff}
+.me{width:16px;height:16px;border-radius:50%;background:#2b7bff;border:3px solid #fff;box-shadow:0 0 0 2px rgba(43,123,255,.35),0 1px 4px rgba(0,0,0,.4)}
+@media (max-width:760px){
+ .top{padding:6px 10px;gap:10px}
+ .top h1{font-size:17px;flex:none}
+ #msg{font-size:12px;line-height:1.35;flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+ #menubtn{display:block;flex:none;order:3;background:#fff;color:var(--main);border:0;border-radius:8px;font:700 14px/1 "M PLUS 2",sans-serif;padding:9px 12px;cursor:pointer}
+ .wrap{position:relative}
+ aside{position:absolute;left:0;right:0;bottom:0;width:auto;max-height:72%;z-index:1500;background:var(--base);border-right:0;border-top:3px solid var(--main);border-radius:14px 14px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.25);transform:translateY(105%);transition:transform .2s;padding:4px 14px 24px}
+ body.menu aside{transform:none}
+ .panes{flex-direction:column}
+ #figpane,#map{height:auto;flex:1}
+ #figpane{border-right:0;border-bottom:3px solid var(--main)}
+ #layers{max-height:240px}
+ .leaflet-control-attribution{font-size:9px;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+</style>
+</head>
+<body>
+<header class="top"><h1>図を重ねる</h1><button id="menubtn" type="button" aria-expanded="false" aria-controls="side">メニュー</button><span id="msg">図を読み込むか、画面の切り抜きを Ctrl+V で貼り付けると始まる</span></header>
+<div class="wrap" id="wrap">
+<aside id="side">
+<details class="sec" data-k="fig" open><summary>図</summary>
+<label class="btn ghost">図を読み込む<input type="file" id="file" accept="image/*,application/pdf" hidden></label>
+<p class="hint">画像か PDF。切り抜きは Ctrl+V、ファイルはここへ落としてもいい。</p>
+<div id="pdfbox" hidden><span id="pdfname"></span><br><input id="pdfpage" type="number" min="1" value="1"> ページ目（全 <span id="pdfn"></span> ページ）<button class="btn ghost" id="pdfgo" type="button" style="margin-top:6px">このページを図にする</button></div>
+<ul id="figs"></ul>
+<label class="row rl">濃さ<input type="range" id="op" min="0" max="100" value="70" aria-label="選んでいる図の濃さ"></label>
+<div id="srcbox" hidden>
+<label class="srcl">出どころ（URL やメモ）<textarea id="fsrc" rows="2" placeholder="https://… や「京都府教育委員会『〇〇』p.12」など"></textarea></label>
+<div id="srclinks"></div>
+</div>
+</details>
+
+<details class="sec" data-k="pair" open><summary>合わせる</summary>
+<button class="btn go" id="pair" type="button">点を合わせる</button>
+<p class="hint">図と地図で同じ場所を交互に押す。印はドラッグで動かせる。</p>
+<ol id="pts"></ol>
+<div id="fit">まだ点がない</div>
+<button class="btn ghost" id="goto" type="button">図のところへ移動</button>
+</details>
+
+<details class="sec" data-k="pin" open><summary>ピン</summary>
+<p class="hint">地図を右クリック（スマホは長押し）すると立つ。押すと名前を直せる。</p>
+<button class="btn ghost" id="pinmode" type="button">ピンを立てる</button>
+<label class="row pinall"><input type="checkbox" id="pinall">ピンを地図に出す</label>
+<ul id="pins"></ul>
+</details>
+
+<details class="sec" data-k="map" open><summary>地図</summary>
+<p class="hint">印を付けた地図が出る。上にあるほど手前。</p>
+<ul id="layers"></ul>
+<details class="sub" data-k="look"><summary>赤色立体と等高線の見え方</summary>
+<label class="row rl">赤の濃さ<input type="range" id="rred" min="0" max="100" aria-label="赤色立体地図の赤の濃さ"></label>
+<label class="row rl">谷の暗さ<input type="range" id="rdark" min="0" max="100" aria-label="赤色立体地図の谷の暗さ"></label>
+<label class="row rl">等高線の間隔<select id="cint" aria-label="等高線の間隔"><option value="auto">ズームに合わせる</option><option value="0.5">0.5 m</option><option value="1">1 m</option><option value="2">2 m</option><option value="5">5 m</option><option value="10">10 m</option><option value="20">20 m</option><option value="50">50 m</option></select></label>
+<p class="hint">赤は右へ寄せるほど坂の差がはっきりし、谷は左へ寄せるほど明るい。等高線は5本ごとに太い。</p>
+</details>
+<details class="sub" data-k="turl"><summary>タイルの URL を足す</summary>
+<input type="text" id="turl" placeholder="https://…/{z}/{x}/{y}.png">
+<input type="text" id="tname" placeholder="名前（なくてもいい）">
+<button class="btn ghost" id="tadd" type="button">この URL を足す</button>
+</details>
+</details>
+
+<details class="sec" data-k="save"><summary>保存</summary>
+<p class="hint">このブラウザには自動で残る。ほかの PC へ持っていくときは書き出す。</p>
+<button class="btn ghost" id="exp" type="button">ファイルに書き出す</button>
+<label class="btn ghost">ファイルから読み込む<input type="file" id="imp" accept=".json,application/json" hidden></label>
+</details>
+</aside>
+<div class="panes">
+<div id="figpane" hidden></div>
+<div id="map"></div>
+</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const msg=t=>{$('msg').textContent=t};
+
+/* 下の地図（地理院タイル。出典は地図の右下に常に出す） */
+const GSI='https://cyberjapandata.gsi.go.jp/xyz/';
+const ATT='<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>';
+/* 地図の一覧。max は地理院がタイルを出している最大のズーム（京都で 2026-12-26 に確かめた） */
+const LAYERS0=[
+ ['std','標準地図','std/{z}/{x}/{y}.png',18],
+ ['pale','淡色地図','pale/{z}/{x}/{y}.png',18],
+ ['ctr05','等高線（京都府・滋賀県）','ctr:kyoto05',18],
+ ['red05','赤色立体地図（京都府・滋賀県）','dem:kyoto05',18],
+ ['cs05','CS立体図（京都府・滋賀県）','https://rinya-geospatial.com/tiles/csmap_26/{z}/{x}/{y}.webp|https://rinya-geospatial.com/tiles/csmap_25/{z}/{x}/{y}.webp',18,'rinya'],
+ ['red1m','赤色立体地図（1m・全国）','dem:q1m',16],
+ ['ctr1m','等高線（1m・全国）','ctr:q1m',16],
+ ['sekishoku','赤色立体地図（地理院・粗い）','sekishoku/{z}/{x}/{y}.png',14,'（赤色立体地図はアジア航測株式会社の特許 第3670274号等 を使用して作成）'],
+ ['hill','陰影起伏図','hillshademap/{z}/{x}/{y}.png',16],
+ ['relief','色別標高図','relief/{z}/{x}/{y}.png',15],
+ ['slope','傾斜量図','slopemap/{z}/{x}/{y}.png',15],
+ ['photo','写真（最新）','seamlessphoto/{z}/{x}/{y}.jpg',18],
+ ['gazo2','写真（1979〜1983年）','gazo2/{z}/{x}/{y}.jpg',17],
+ ['gazo1','写真（1974〜1978年）','gazo1/{z}/{x}/{y}.jpg',17],
+ ['old10','写真（1961〜1969年）','ort_old10/{z}/{x}/{y}.png',17],
+ ['usa10','米軍の写真（1945〜1950年）','ort_USA10/{z}/{x}/{y}.png',17]
+].map(([id,name,p,max,att])=>/^(dem|ctr):/.test(p)?{id,name,max,kind:p.slice(0,3),src:p.slice(4)}:{id,name,url:p.startsWith('http')?p:GSI+p,max,att:att==='rinya'?'<a href="https://www.geospatial.jp/ckan/dataset/rinya-kyoto-maptiles" target="_blank" rel="noopener">京都府・CS立体図（林野庁加工）</a>・<a href="https://www.geospatial.jp/ckan/dataset/rinya-shiga-maptiles" target="_blank" rel="noopener">滋賀県・CS立体図（林野庁加工）</a>':(ATT+(att||'')),kind:'tile'});
+const def=id=>LAYERS0.find(l=>l.id===id);
+
+/* 赤色立体地図を標高タイルから画面で描く。傾きを赤の濃さに、まわり約10mの平均より高いか低いか（尾根か谷か）を明るさにする。
+   0.5m：京都府林業振興課の DEM を林野庁が PNG 標高タイルにしたもの（256px、ズーム18まで、京都府の中だけ）
+   1m：全国Q地図が配る国土地理院の DEM1A（512px、ズーム16まで、数値 PNG を webp にしたもの） */
+const DEMSRC={
+ /* 京都府と滋賀県の林野庁の標高タイルを一つにする。府県境では京都府を先に使い、欠けたところを滋賀県で埋める */
+ kyoto05:{urls:['https://rinya-geospatial.com/tiles/dem_26/{z}/{x}/{y}.png','https://rinya-geospatial.com/tiles/dem_25/{z}/{x}/{y}.png'],url:'kinki',size:256,max:18,
+  att:'<a href="https://www.geospatial.jp/ckan/dataset/rinya-kyoto-maptiles" target="_blank" rel="noopener">京都府・DEM（林野庁加工）</a>・<a href="https://www.geospatial.jp/ckan/dataset/rinya-shiga-maptiles" target="_blank" rel="noopener">滋賀県・DEM（林野庁加工）</a>の標高を加工して作成'},
+ q1m:{url:'https://mapdata.qchizu.jp/d52001/202606-dem1a/{z}/{x}/{y}.webp',size:512,max:16,
+  att:'<a href="https://qchizu.jp/maps/" target="_blank" rel="noopener">Q地図タイル</a>（測量法に基づく国土地理院長承認（使用）R8JHs274）の標高を加工して作成'}
+};
+const demCache=new Map();
+const demTile=(src,s,x,y)=>{if(src.urls)return demMulti(src,s,x,y);const k=src.url+s+'/'+x+'/'+y;if(demCache.has(k))return demCache.get(k);
+ const p=fetch(src.url.replace('{z}',s).replace('{x}',x).replace('{y}',y)).then(r=>r.ok?r.blob():null)
+  .then(b=>b?createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'}):null)
+  .then(bm=>{if(!bm)return null;const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;
+   const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bm,0,0);const d=g.getImageData(0,0,c.width,c.height).data,n=c.width*c.height,h=new Float32Array(n);
+   for(let i=0;i<n;i++){const r=d[i*4],gg=d[i*4+1],b=d[i*4+2];if(d[i*4+3]===0||(r===128&&gg===0&&b===0)){h[i]=NaN;continue}let v=r*65536+gg*256+b;if(v>=8388608)v-=16777216;h[i]=v*.01}
+   return {w:c.width,h}}).catch(()=>null);
+ demCache.set(k,p);if(demCache.size>300)demCache.delete(demCache.keys().next().value);return p};
+const demMultiCache=new Map();
+const demMulti=(src,s,x,y)=>{const k=src.url+s+'/'+x+'/'+y;if(demMultiCache.has(k))return demMultiCache.get(k);
+ const p=Promise.all(src.urls.map(u=>demTile({url:u,size:src.size,max:src.max},s,x,y))).then(ts=>{const ok=ts.filter(Boolean);if(!ok.length)return null;if(ok.length===1)return ok[0];
+  const h=Float32Array.from(ok[0].h);for(let i=0;i<h.length;i++)if(h[i]!==h[i])for(let j=1;j<ok.length;j++){const v=ok[j].h[i];if(v===v){h[i]=v;break}}return {w:ok[0].w,h}});
+ demMultiCache.set(k,p);if(demMultiCache.size>150)demMultiCache.delete(demMultiCache.keys().next().value);return p};
+const RedRelief=L.GridLayer.extend({
+ createTile(c,done){
+  const cv=document.createElement('canvas');cv.width=cv.height=256;
+  const src=this.options.src,ts=src.size,lz=Math.log2(ts/256);
+  /* 赤の濃さ kr と谷の暗さ kd（0〜1）。平らなところは白に近く、谷は黒ではなく暗い赤までにとどめる */
+  const kr=S.rred??.5,kd=S.rdark??.5,sspan=60-25*kr,spow=1.1-.4*kr,smax=.70+.30*kr,dn=.15+.55*kd;
+  const s=Math.min(src.max,c.z-lz);if(s<12){setTimeout(()=>done(null,cv));return cv}
+  const f=2**(s+lz-c.z),gx0=c.x*256*f,gy0=c.y*256*f,size=256*f;
+  const lat=Math.atan(Math.sinh(Math.PI*(1-2*(c.y+.5)/2**c.z)));
+  const cell=40075016.686*Math.cos(lat)/(2**s*ts);
+  const R=Math.min(24,Math.max(2,Math.round(10/cell))),m=R+2;
+  const X0=Math.floor(gx0)-m,Y0=Math.floor(gy0)-m,cs=Math.max(1,Math.ceil(size)),W=cs+2*m,H=W;
+  const need=[];for(let ty=Math.floor(Y0/ts);ty<=Math.floor((Y0+H-1)/ts);ty++)for(let tx=Math.floor(X0/ts);tx<=Math.floor((X0+W-1)/ts);tx++)need.push([tx,ty]);
+  Promise.all(need.map(([tx,ty])=>demTile(src,s,tx,ty).then(t=>[tx,ty,t]))).then(arr=>{
+   const G=new Float32Array(W*H).fill(NaN);
+   arr.forEach(([tx,ty,t])=>{if(!t)return;const ox=tx*t.w-X0,oy=ty*t.w-Y0;
+    for(let j=Math.max(0,oy);j<Math.min(H,oy+t.w);j++){const r=(j-oy)*t.w-ox;for(let i=Math.max(0,ox);i<Math.min(W,ox+t.w);i++)G[j*W+i]=t.h[r+i]}});
+   const W1=W+1,S1=new Float64Array(W1*(H+1)),S0=new Float64Array(W1*(H+1));
+   for(let j=0;j<H;j++){let a=0,b=0;for(let i=0;i<W;i++){const v=G[j*W+i];if(v===v){a+=v;b++}const k=(j+1)*W1+i+1;S1[k]=S1[k-W1]+a;S0[k]=S0[k-W1]+b}}
+   const img=new ImageData(cs,cs),D=img.data,s50=Math.PI*50/180;
+   for(let j=0;j<cs;j++)for(let i=0;i<cs;i++){const x=i+m,y=j+m,v=G[y*W+x],o=(j*cs+i)*4;if(v!==v)continue;
+    const g=(a,b)=>{const t=G[(y+b)*W+x+a];return t===t?t:v};
+    const z1=g(-1,-1),z2=g(0,-1),z3=g(1,-1),z4=g(-1,0),z6=g(1,0),z7=g(-1,1),z8=g(0,1),z9=g(1,1);
+    const dx=((z3+2*z6+z9)-(z1+2*z4+z7))/(8*cell),dy=((z7+2*z8+z9)-(z1+2*z2+z3))/(8*cell);
+    const deg=Math.atan(Math.hypot(dx,dy))*57.29578;let sat=Math.min(1,Math.max(0,(deg-2)/sspan))**spow*smax;
+    const q=(xx,yy)=>yy*W1+xx,a0=q(x-R,y-R),a1=q(x+R+1,y-R),a2=q(x-R,y+R+1),a3=q(x+R+1,y+R+1);
+    const cnt=S0[a3]-S0[a1]-S0[a2]+S0[a0],rv=cnt?v-(S1[a3]-S1[a1]-S1[a2]+S1[a0])/cnt:0;
+    /* 谷は暗くしすぎない。尾根は明るく、谷は控えめに沈める */
+    /* 尾根は赤を薄く明るく、谷は暗くする */
+    /* 全体を少し暗め（平ら .90）にし、谷はもう一段沈める。最初の版ほど黒くはしない */
+    const tr=Math.tanh(rv/2.5);let V=.90;if(tr>0){sat*=1-.35*tr;V+=.10*tr}else V*=1-dn*Math.tanh(-rv/3);
+    D[o]=255*V;D[o+1]=255*V*(1-.86*sat);D[o+2]=255*V*(1-.94*sat);D[o+3]=255}
+   const tc=document.createElement('canvas');tc.width=tc.height=cs;tc.getContext('2d').putImageData(img,0,0);
+   const ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.drawImage(tc,gx0-Math.floor(gx0),gy0-Math.floor(gy0),size,size,0,0,256,256);
+   done(null,cv)}).catch(e=>done(e,cv));
+  return cv}
+});
+
+/* 等高線を標高タイルから画面で引く（マーチングスクエア）。間隔は「等高線の間隔」で選ぶ。自動ならズームで変え、5本ごとに太い計曲線にする */
+const autoIv=z=>z>=19?1:z>=18?2:z>=17?5:z>=16?10:z>=15?20:50;
+const Contour=L.GridLayer.extend({
+ createTile(c,done){
+  const cv=document.createElement('canvas');cv.width=cv.height=512;
+  const src=this.options.src,ts=src.size,lz=Math.log2(ts/256);
+  const s=Math.min(src.max,c.z-lz);if(s<11){setTimeout(()=>done(null,cv));return cv}
+  const f=2**(s+lz-c.z),gx0=c.x*256*f,gy0=c.y*256*f,size=256*f;
+  const X0=Math.floor(gx0)-1,Y0=Math.floor(gy0)-1,cs=Math.max(1,Math.ceil(size)),W=cs+3,H=W;
+  const iv=S.cint&&S.cint!=='auto'?+S.cint:autoIv(c.z),idx=iv*5,k=512/size;
+  const need=[];for(let ty=Math.floor(Y0/ts);ty<=Math.floor((Y0+H-1)/ts);ty++)for(let tx=Math.floor(X0/ts);tx<=Math.floor((X0+W-1)/ts);tx++)need.push([tx,ty]);
+  Promise.all(need.map(([tx,ty])=>demTile(src,s,tx,ty).then(t=>[tx,ty,t]))).then(arr=>{
+   const G=new Float32Array(W*H).fill(NaN);
+   arr.forEach(([tx,ty,t])=>{if(!t)return;const ox=tx*t.w-X0,oy=ty*t.w-Y0;
+    for(let j=Math.max(0,oy);j<Math.min(H,oy+t.w);j++){const r=(j-oy)*t.w-ox;for(let i=Math.max(0,ox);i<Math.min(W,ox+t.w);i++)G[j*W+i]=t.h[r+i]}});
+   const P=[new Path2D(),new Path2D()],ox=(X0+.5-gx0)*k,oy=(Y0+.5-gy0)*k;
+   const seg=(x1,y1,x2,y2,ix)=>{const q=P[ix];q.moveTo(ox+x1*k,oy+y1*k);q.lineTo(ox+x2*k,oy+y2*k)};
+   for(let j=0;j<H-1;j++)for(let i=0;i<W-1;i++){
+    const a=G[j*W+i],b=G[j*W+i+1],cc=G[(j+1)*W+i+1],d=G[(j+1)*W+i];
+    if(a!==a||b!==b||cc!==cc||d!==d)continue;
+    const lo=Math.min(a,b,cc,d),hi=Math.max(a,b,cc,d);
+    for(let n=Math.ceil(lo/iv);n*iv<=hi;n++){const L=n*iv;
+     const A=a>=L,B=b>=L,C=cc>=L,D=d>=L;if(A===B&&B===C&&C===D)continue;
+     const ix=Math.abs(L/idx-Math.round(L/idx))<1e-6?1:0,pt=[];
+     const e1=A!==B?[i+(L-a)/(b-a),j]:null,e2=B!==C?[i+1,j+(L-b)/(cc-b)]:null,e3=D!==C?[i+(L-d)/(cc-d),j+1]:null,e4=A!==D?[i,j+(L-a)/(d-a)]:null;
+     if(e1&&e2&&e3&&e4){const ctr=(a+b+cc+d)/4>=L;
+      if(ctr===A){seg(...e1,...e2,ix);seg(...e3,...e4,ix)}else{seg(...e1,...e4,ix);seg(...e2,...e3,ix)}}
+     else{[e1,e2,e3,e4].forEach(e=>{if(e)pt.push(e)});if(pt.length===2)seg(...pt[0],...pt[1],ix)}}}
+   const ctx=cv.getContext('2d');ctx.lineJoin=ctx.lineCap='round';ctx.strokeStyle='rgba(84,48,22,.85)';
+   ctx.lineWidth=1.5;ctx.stroke(P[0]);ctx.lineWidth=3;ctx.stroke(P[1]);
+   done(null,cv)}).catch(e=>done(e,cv));
+  return cv}
+});
+
+/* 府県ごとに分かれたタイルを一枚に重ねて出す（CS立体図の京都府と滋賀県） */
+const MultiTile=L.GridLayer.extend({
+ createTile(c,done){const cv=document.createElement('canvas');cv.width=cv.height=256;const ctx=cv.getContext('2d');
+  const o=this.options,s=Math.min(c.z,o.max),f=2**(c.z-s),x=Math.floor(c.x/f),y=Math.floor(c.y/f),w=256/f,sx=(c.x-x*f)*w,sy=(c.y-y*f)*w;
+  ctx.imageSmoothingEnabled=f<4;
+  Promise.all(o.urls.map(u=>new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=u.replace('{z}',s).replace('{x}',x).replace('{y}',y)})))
+   .then(ims=>{ims.slice().reverse().forEach(im=>{if(im)ctx.drawImage(im,sx,sy,w,w,0,0,256,256)});done(null,cv)});
+  return cv}
+});
+
+/* 状態。図の画像は IndexedDB、それ以外は localStorage に残す */
+const KEY='chizu-kasane-v1';
+let S={figs:[],cur:null,layers:null,view:null};
+try{const t=localStorage.getItem(KEY);if(t)S=Object.assign(S,JSON.parse(t))}catch(e){}
+/* 前の版（下の地図を一枚だけ選ぶ形）の設定を、地図の一覧に移す */
+if(!S.layers){const b0=S.base||'sekishoku',base=b0==='sekishoku'?'red05':b0,top=S.stdtop!==false&&base!=='std';
+ S.layers=LAYERS0.map(l=>({id:l.id,on:l.id===base||(l.id==='std'&&top),op:l.id==='std'&&top?.45:1}));
+ (S.custom||[]).forEach((c,i)=>S.layers.push({id:'c'+Date.now().toString(36)+i,custom:true,name:c.url.split('/')[2]||'自分のタイル',url:c.url,on:!!c.on,op:1}));
+ delete S.base;delete S.stdtop;delete S.custom}
+if(!S.layers.find(x=>x.id==='ctr05'))S.layers.unshift({id:'ctr05',on:true,op:1});
+if(!S.layers.find(x=>x.id==='red05')){const k=S.layers.findIndex(x=>x.id==='red1m'),r1=S.layers[k];S.layers.splice(Math.max(0,k),0,{id:'red05',on:r1?r1.on:true,op:r1?r1.op:1},{id:'cs05',on:false,op:1});if(r1)r1.on=false}
+LAYERS0.forEach(l=>{if(!S.layers.find(x=>x.id===l.id))S.layers.push({id:l.id,on:false,op:1})});
+S.layers=S.layers.filter(s=>s.custom||def(s.id));
+const IMG={};
+const idb=new Promise(res=>{try{const r=indexedDB.open('chizu-kasane',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
+const putImg=async(id,src)=>{const db=await idb;if(db)try{db.transaction('img','readwrite').objectStore('img').put(src,id)}catch(e){}};
+const getImg=async id=>{const db=await idb;if(!db)return null;return new Promise(r=>{try{const q=db.transaction('img').objectStore('img').get(id);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)}catch(e){r(null)}})};
+const delImg=async id=>{const db=await idb;if(db)try{db.transaction('img','readwrite').objectStore('img').delete(id)}catch(e){}};
+
+/* 地図 */
+const map=L.map('map',{zoomAnimation:false,maxZoom:20}).setView(S.view?S.view.c:[35.0256,135.8053],S.view?S.view.z:15);
+L.control.scale({imperial:false}).addTo(map);
+map.createPane('figs');map.getPane('figs').style.zIndex=450;map.getPane('figs').style.pointerEvents='none';
+const C=L.CRS.EPSG3857;
+const save=()=>{try{S.view={c:map.getCenter(),z:map.getZoom()};localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+/* 地図の一覧：印を付けた地図をすべて出し、一覧の上にあるものほど手前に重ねる */
+const TL={};
+const info=s=>s.custom?{name:s.name,url:s.url,max:20,att:esc(s.name),kind:'tile'}:def(s.id).src?Object.assign({},def(s.id),{att:DEMSRC[def(s.id).src].att}):def(s.id);
+const syncTiles=()=>{
+ const n=S.layers.length;
+ for(const id in TL)if(!S.layers.find(s=>s.id===id)){map.removeLayer(TL[id]);delete TL[id]}
+ S.layers.forEach((s,i)=>{const d=info(s);let l=TL[s.id];
+  if(s.on){if(!l)l=TL[s.id]=d.kind==='dem'?new RedRelief({maxZoom:20,attribution:d.att,src:DEMSRC[d.src]}):d.kind==='ctr'?new Contour({maxZoom:20,attribution:d.att,src:DEMSRC[d.src]}):d.url.includes('|')?new MultiTile({maxZoom:20,attribution:d.att,urls:d.url.split('|'),max:d.max}):L.tileLayer(d.url,{maxNativeZoom:d.max,maxZoom:20,attribution:d.att});if(!map.hasLayer(l))l.addTo(map);l.setOpacity(s.op);l.setZIndex(n-i)}
+  else if(l&&map.hasLayer(l))map.removeLayer(l)});
+ save()};
+const renderLayers=()=>{const n=S.layers.length;
+ $('layers').innerHTML=S.layers.map((s,i)=>{const d=info(s);return `<li class="${s.on?'on':''}" data-i="${i}"><div class="lr"><label class="row nm"><input type="checkbox" data-a="on" ${s.on?'checked':''}><span>${esc(d.name)}</span></label><button class="mv" type="button" data-a="up" aria-label="${esc(d.name)}を上へ" ${i?'':'disabled'}>▲</button><button class="mv" type="button" data-a="down" aria-label="${esc(d.name)}を下へ" ${i<n-1?'':'disabled'}>▼</button>${s.custom?`<button class="x" type="button" data-a="del" aria-label="${esc(d.name)}を消す">×</button>`:''}</div>${s.on?`<input type="range" data-a="op" min="0" max="100" value="${Math.round(s.op*100)}" aria-label="${esc(d.name)}の濃さ">`:''}</li>`}).join('')};
+$('layers').addEventListener('click',e=>{const a=e.target.dataset.a,li=e.target.closest('li');if(!li||!a)return;const i=+li.dataset.i,L2=S.layers;
+ if(a==='up'&&i>0)[L2[i-1],L2[i]]=[L2[i],L2[i-1]];
+ else if(a==='down'&&i<L2.length-1)[L2[i+1],L2[i]]=[L2[i],L2[i+1]];
+ else if(a==='del')L2.splice(i,1);
+ else return;
+ renderLayers();syncTiles()});
+$('layers').addEventListener('change',e=>{if(e.target.dataset.a!=='on')return;const s=S.layers[+e.target.closest('li').dataset.i];s.on=e.target.checked;renderLayers();syncTiles()});
+const redrawRelief=()=>S.layers.forEach(s=>{if(TL[s.id]&&TL[s.id] instanceof RedRelief)TL[s.id].redraw()});
+if(S.rv!==2){delete S.rred;delete S.rdark;S.rv=2}
+[['rred','rred',.5],['rdark','rdark',.5]].forEach(([id,key,d])=>{const el=$(id);el.value=Math.round((S[key]??d)*100);
+ el.addEventListener('input',e=>{S[key]=e.target.value/100;save()});el.addEventListener('change',redrawRelief)});
+delete S.relief;
+$('cint').value=S.cint||'auto';
+$('cint').addEventListener('change',e=>{S.cint=e.target.value;save();S.layers.forEach(s=>{if(TL[s.id]&&TL[s.id] instanceof Contour)TL[s.id].redraw()})});
+$('layers').addEventListener('input',e=>{if(e.target.dataset.a!=='op')return;const s=S.layers[+e.target.closest('li').dataset.i];s.op=e.target.value/100;if(TL[s.id])TL[s.id].setOpacity(s.op);save()});
+$('tadd').addEventListener('click',()=>{const u=$('turl').value.trim();if(!/^https?:\/\/.+\{z\}.+\{x\}.+\{y\}/.test(u)){msg('URL には {z} {x} {y} が入っている必要がある');return}
+ S.layers.unshift({id:'c'+Date.now().toString(36),custom:true,name:$('tname').value.trim()||u.split('/')[2],url:u,on:true,op:1});$('turl').value='';$('tname').value='';renderLayers();syncTiles()});
+
+/* 図のペイン（ピクセルの座標。u は右へ、v は下へ） */
+const fmap=L.map('figpane',{crs:L.CRS.Simple,minZoom:-6,maxZoom:5,zoomSnap:.25,attributionControl:false,zoomAnimation:false});
+fmap.setView([0,0],0);
+let fOverlay=null,fShown=null;
+const cur=()=>S.figs.find(f=>f.id===S.cur)||null;
+const showFigPane=()=>{
+ const f=cur();
+ if(fOverlay){fmap.removeLayer(fOverlay);fOverlay=null}
+ if(!f||!IMG[f.id])return;
+ const b=[[-f.h,0],[0,f.w]];
+ fOverlay=L.imageOverlay(IMG[f.id],b).addTo(fmap);
+ if(fShown!==f.id){fmap.invalidateSize();fmap.fitBounds(b,{padding:[20,20]});fShown=f.id}
+};
+
+/* 合わせの計算。2組は動かす・回す・大きさ、3組は斜めのゆがみ、4組以上は遠近のゆがみまで */
+const mul=(A,B)=>A.map((r,i)=>B[0].map((_,j)=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+const inv=m=>{const[a,b,c]=m[0],[d,e,f]=m[1],[g,h,k]=m[2];const A=e*k-f*h,B=-(d*k-f*g),Cc=d*h-e*g,det=a*A+b*B+c*Cc;if(!det)return null;
+ return [[A/det,-(b*k-c*h)/det,(b*f-c*e)/det],[B/det,(a*k-c*g)/det,-(a*f-c*d)/det],[Cc/det,-(a*h-b*g)/det,(a*e-b*d)/det]]};
+const solve=(N,g)=>{const n=g.length,A=N.map((r,i)=>[...r,g[i]]);
+ for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;if(Math.abs(A[p][c])<1e-12)return null;[A[c],A[p]]=[A[p],A[c]];
+  for(let r=0;r<n;r++){if(r===c)continue;const t=A[r][c]/A[c][c];for(let k=c;k<=n;k++)A[r][k]-=t*A[c][k]}}
+ return A.map((r,i)=>r[n]/r[i])};
+const norm=pts=>{const n=pts.length;let mx=0,my=0;pts.forEach(p=>{mx+=p[0];my+=p[1]});mx/=n;my/=n;let d=0;pts.forEach(p=>{d+=Math.hypot(p[0]-mx,p[1]-my)});d/=n;const s=d?Math.SQRT2/d:1;
+ return {T:[[s,0,-s*mx],[0,s,-s*my],[0,0,1]],q:pts.map(p=>[(p[0]-mx)*s,(p[1]-my)*s])}};
+const sim=P=>{const[a,b]=P;const z1=[a[0],-a[1]],z2=[b[0],-b[1]],dz=[z2[0]-z1[0],z2[1]-z1[1]],dw=[b[2]-a[2],b[3]-a[3]],den=dz[0]**2+dz[1]**2;if(!den)return null;
+ const cr=(dw[0]*dz[0]+dw[1]*dz[1])/den,ci=(dw[1]*dz[0]-dw[0]*dz[1])/den,dr=a[2]-(cr*z1[0]-ci*z1[1]),di=a[3]-(ci*z1[0]+cr*z1[1]);
+ return [[cr,ci,dr],[ci,-cr,di],[0,0,1]]};
+const aff=P=>{const A=norm(P.map(p=>[p[0],p[1]])),B=norm(P.map(p=>[p[2],p[3]]));let s11=0,s12=0,s22=0,x1=0,x2=0,y1=0,y2=0;
+ A.q.forEach(([u,v],i)=>{const[X,Y]=B.q[i];s11+=u*u;s12+=u*v;s22+=v*v;x1+=u*X;x2+=v*X;y1+=u*Y;y2+=v*Y});
+ const det=s11*s22-s12*s12;if(Math.abs(det)<1e-9)return sim(P);
+ const a=(x1*s22-x2*s12)/det,b=(x2*s11-x1*s12)/det,d=(y1*s22-y2*s12)/det,e=(y2*s11-y1*s12)/det;
+ const Bi=inv(B.T);return Bi?mul(Bi,mul([[a,b,0],[d,e,0],[0,0,1]],A.T)):null};
+const homo=P=>{const A=norm(P.map(p=>[p[0],p[1]])),B=norm(P.map(p=>[p[2],p[3]]));const N=Array.from({length:8},()=>Array(8).fill(0)),g=Array(8).fill(0);
+ A.q.forEach(([x,y],i)=>{const[X,Y]=B.q[i];[[[x,y,1,0,0,0,-x*X,-y*X],X],[[0,0,0,x,y,1,-x*Y,-y*Y],Y]].forEach(([r,t])=>{for(let a=0;a<8;a++){g[a]+=r[a]*t;for(let b=0;b<8;b++)N[a][b]+=r[a]*r[b]}})});
+ const h=solve(N,g);if(!h)return null;const Bi=inv(B.T);return Bi?mul(Bi,mul([[h[0],h[1],h[2]],[h[3],h[4],h[5]],[h[6],h[7],1]],A.T)):null};
+const done=f=>f.pairs.filter(p=>p.u!=null&&p.lat!=null);
+const fitH=f=>{const P=done(f).map(p=>{const q=C.project(L.latLng(p.lat,p.lng));return [p.u,p.v,q.x,q.y]});const n=P.length;
+ if(n<2)return null;if(n===2)return sim(P);if(n===3)return aff(P);return homo(P)||aff(P)};
+const apply=(H,u,v)=>{const w=H[2][0]*u+H[2][1]*v+H[2][2];return [(H[0][0]*u+H[0][1]*v+H[0][2])/w,(H[1][0]*u+H[1][1]*v+H[1][2])/w]};
+const errM=(H,p)=>{const q=C.project(L.latLng(p.lat,p.lng)),r=apply(H,p.u,p.v);return Math.hypot(r[0]-q.x,r[1]-q.y)*Math.cos(p.lat*Math.PI/180)};
+
+/* 地図の上に図を描く。投影座標（m）から地図の画素への変換を毎回つくり、CSS の matrix3d で図をゆがめる */
+const EL={};
+const layerT=()=>{const z=map.getZoom(),po=map.getPixelOrigin(),p0=C.project(map.getCenter()),D=10000;
+ const pt=(x,y)=>map.project(C.unproject(L.point(x,y)),z).subtract(po);
+ const L0=pt(p0.x,p0.y),L1=pt(p0.x+D,p0.y),L2=pt(p0.x,p0.y+D);
+ const a=(L1.x-L0.x)/D,b=(L2.x-L0.x)/D,d=(L1.y-L0.y)/D,e=(L2.y-L0.y)/D;
+ return [[a,b,L0.x-a*p0.x-b*p0.y],[d,e,L0.y-d*p0.x-e*p0.y],[0,0,1]]};
+const draw=()=>{
+ const T=layerT();
+ for(const id in EL)if(!S.figs.find(f=>f.id===id)){EL[id].remove();delete EL[id]}
+ S.figs.forEach((f,i)=>{
+  let el=EL[f.id];
+  if(!el){el=document.createElement('img');el.className='ov leaflet-image-layer';el.alt='';map.getPane('figs').appendChild(el);EL[f.id]=el}
+  if(!el.dataset.s&&IMG[f.id]){el.src=IMG[f.id];el.dataset.s=1}
+  const H=fitH(f);
+  if(!H||!f.show||!IMG[f.id]){el.style.display='none';return}
+  let M=mul(T,H);const k=M[2][2];M=M.map(r=>r.map(x=>x/k));
+  el.style.display='block';el.style.width=f.w+'px';el.style.height=f.h+'px';el.style.zIndex=i;el.style.opacity=f.op/100;
+  el.style.transform=`matrix3d(${M[0][0]},${M[1][0]},0,${M[2][0]},${M[0][1]},${M[1][1]},0,${M[2][1]},0,0,1,0,${M[0][2]},${M[1][2]},0,${M[2][2]})`;
+ });
+};
+map.on('zoomend viewreset moveend resize',()=>{draw();save()});
+
+/* 点の印 */
+let pairing=false,fM=[],mM=[];
+const pinIcon=(n,pend)=>L.divIcon({className:'',html:`<div class="pin${pend?' pend':''}">${n}</div>`,iconSize:[30,30],iconAnchor:[15,15]});
+const drawPins=()=>{
+ fM.forEach(m=>fmap.removeLayer(m));mM.forEach(m=>map.removeLayer(m));fM=[];mM=[];
+ const f=cur();if(!f||!pairing)return;
+ f.pairs.forEach((p,i)=>{const pend=p.u==null||p.lat==null;
+  if(p.u!=null){const m=L.marker([-p.v,p.u],{icon:pinIcon(i+1,pend),draggable:true}).addTo(fmap);m.on('dragend',()=>{const ll=m.getLatLng();p.u=ll.lng;p.v=-ll.lat;changed()});fM.push(m)}
+  if(p.lat!=null){const m=L.marker([p.lat,p.lng],{icon:pinIcon(i+1,pend),draggable:true}).addTo(map);m.on('dragend',()=>{const ll=m.getLatLng();p.lat=ll.lat;p.lng=ll.lng;changed()});mM.push(m)}
+ });
+};
+const status=()=>{
+ const f=cur();
+ if(!f){msg('図を読み込むか、画面の切り抜きを Ctrl+V で貼り付けると始まる');return}
+ if(!pairing){msg(fitH(f)?`「${f.name}」を重ねている`:`「${f.name}」はまだ合わせていない。「点を合わせる」を押す`);return}
+ const i=f.pairs.findIndex(p=>p.u==null||p.lat==null);
+ if(i<0){msg(`図の上で ${f.pairs.length+1} 番目の場所を押す`);return}
+ const p=f.pairs[i];msg(p.u==null?`図の上で ${i+1} 番の場所を押す`:`地図の上で ${i+1} 番と同じ場所を押す`);
+};
+const renderPts=()=>{
+ const f=cur();if(!f){$('pts').innerHTML='';$('fit').textContent='まだ図がない';return}
+ const H=fitH(f),n=done(f).length,need={2:2,3:3}[n]||4;
+ $('pts').innerHTML=f.pairs.map((p,i)=>{const pend=p.u==null||p.lat==null;
+  const t=pend?(p.u==null?'地図だけ押した':'図だけ押した'):(H&&n>need?`ずれ ${errM(H,p).toFixed(1)} m`:'合わせた');
+  return `<li><span class="n${pend?' pend':''}">${i+1}</span><span class="e">${t}</span><button class="x" data-del="${i}" aria-label="${i+1}番を消す">×</button></li>`}).join('');
+ let t;
+ if(n<2)t=`あと ${2-n} 組で重なる`;
+ else if(n===2)t='2 組：位置と向きと大きさだけ合わせた。3 組目から斜めのゆがみも直る';
+ else if(n===3)t='3 組：斜めのゆがみまで合わせた。4 組目から遠近のゆがみも直る';
+ else if(n===4)t='4 組：遠近のゆがみまで合わせた。5 組目から点ごとのずれが出て、合い具合を確かめられる';
+ else{const r=Math.sqrt(done(f).reduce((s,p)=>s+errM(H,p)**2,0)/n);t=`${n} 組：遠近のゆがみまで合わせた。ずれの平均 ${r.toFixed(1)} m`}
+ $('fit').textContent=t;
+};
+$('pts').addEventListener('click',e=>{const d=e.target.dataset.del;const f=cur();if(d!=null&&f){f.pairs.splice(+d,1);changed()}});
+const renderFigs=()=>{
+ $('figs').innerHTML=S.figs.map(f=>`<li class="${f.id===S.cur?'on':''}" data-id="${f.id}"><button class="nm" type="button" data-a="sel" title="${esc(f.name)}">${esc(f.name)}</button><label class="sm"><input type="checkbox" data-a="show" ${f.show?'checked':''}>出す</label><button class="x" type="button" data-a="del" aria-label="消す">×</button></li>`).join('')||'<li class="none">まだ図がない</li>';
+ const f=cur();$('op').value=f?f.op:70;
+ $('srcbox').hidden=!f;if(f&&document.activeElement!==$('fsrc'))$('fsrc').value=f.src||'';renderSrc();
+};
+/* 図の出どころ。URL はリンクにし、地図に出している図の出どころは右下の出典にも足す */
+const urlsIn=s=>(s||'').match(/https?:\/\/[^\s「」『』（）()<>"]+/g)||[];
+const renderSrc=()=>{const f=cur();$('srclinks').innerHTML=f?urlsIn(f.src).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join('<br>'):'';syncFigAtt()};
+let figAtt=[];
+const syncFigAtt=()=>{const ac=map.attributionControl;if(!ac)return;figAtt.forEach(a=>ac.removeAttribution(a));
+ figAtt=S.figs.filter(f=>f.show&&f.src&&fitH(f)).map(f=>{const u=urlsIn(f.src)[0];return '図「'+esc(f.name)+'」：'+(u?`<a href="${esc(u)}" target="_blank" rel="noopener">出どころ</a>`:esc(f.src.slice(0,60)))});
+ figAtt.forEach(a=>ac.addAttribution(a))};
+$('fsrc').addEventListener('input',e=>{const f=cur();if(!f)return;f.src=e.target.value;renderSrc();save()});
+$('figs').addEventListener('click',e=>{const li=e.target.closest('li[data-id]');if(!li)return;const f=S.figs.find(x=>x.id===li.dataset.id);const a=e.target.dataset.a;
+ if(a==='sel'){S.cur=f.id;fShown=null;showFigPane();changed()}
+ if(a==='del'&&confirm(`「${f.name}」を消す？ 合わせた点も消える`)){S.figs=S.figs.filter(x=>x.id!==f.id);delImg(f.id);delete IMG[f.id];if(S.cur===f.id)S.cur=S.figs[0]?.id||null;fShown=null;showFigPane();changed()}});
+$('figs').addEventListener('change',e=>{const li=e.target.closest('li[data-id]');if(!li||e.target.dataset.a!=='show')return;S.figs.find(x=>x.id===li.dataset.id).show=e.target.checked;changed()});
+$('op').addEventListener('input',e=>{const f=cur();if(f){f.op=+e.target.value;draw();save()}});
+
+const changed=()=>{drawPins();draw();renderPts();renderFigs();status();save()};
+
+/* 合わせる段 */
+const setPairing=on=>{pairing=on&&!!cur();$('wrap').classList.toggle('pairing',pairing);$('figpane').hidden=!pairing;$('pair').classList.toggle('on',pairing);$('pair').textContent=pairing?'合わせ終わる':'点を合わせる';
+ map.invalidateSize();if(pairing){fShown=null;showFigPane()}changed()};
+$('pair').addEventListener('click',()=>{if(!cur()){msg('先に図を読み込む');return}if(typeof setPlacing==='function'&&placing)setPlacing(false);setPairing(!pairing)});
+fmap.on('click',e=>{if(!pairing)return;const f=cur();if(!f)return;const u=e.latlng.lng,v=-e.latlng.lat;if(u<0||v<0||u>f.w||v>f.h)return;
+ const p=f.pairs.find(p=>p.u==null);if(p){p.u=u;p.v=v}else f.pairs.push({u,v,lat:null,lng:null});changed()});
+map.on('click',e=>{if(!pairing)return;const f=cur();if(!f)return;
+ const p=f.pairs.find(p=>p.lat==null);if(p){p.lat=e.latlng.lat;p.lng=e.latlng.lng}else f.pairs.push({u:null,v:null,lat:e.latlng.lat,lng:e.latlng.lng});changed()});
+$('goto').addEventListener('click',()=>{const f=cur();const H=f&&fitH(f);if(!H){msg('まだ合わせていないので移動先が分からない');return}
+ const c=[[0,0],[f.w,0],[f.w,f.h],[0,f.h]].map(([u,v])=>{const r=apply(H,u,v);return C.unproject(L.point(r[0],r[1]))});map.fitBounds(L.latLngBounds(c),{padding:[30,30]})});
+
+/* 図を入れる（ファイル、PDF、貼り付け、落とす） */
+const stamp=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`};
+const addImage=(name,src)=>{const im=new Image();im.onload=()=>{const id='f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ S.figs.push({id,name,w:im.naturalWidth,h:im.naturalHeight,pairs:[],op:70,show:true});IMG[id]=src;putImg(id,src);S.cur=id;fShown=null;setPairing(true)};
+ im.onerror=()=>msg('この画像は読めなかった');im.src=src};
+let pdfDoc=null,pdfName='';
+const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+const loadPdf=async file=>{try{msg('PDF を開いている');
+ if(!window.pdfjsLib){await loadScript(PDFJS+'pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js'}
+ pdfDoc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;pdfName=file.name.replace(/\.pdf$/i,'');
+ $('pdfname').textContent=file.name;$('pdfn').textContent=pdfDoc.numPages;$('pdfpage').max=pdfDoc.numPages;$('pdfpage').value=1;$('pdfbox').hidden=false;msg('図のあるページの番号を入れて「このページを図にする」');
+}catch(e){msg('PDF が開けなかった。Win+Shift+S で図を切り抜いて Ctrl+V で貼り付けてほしい')}};
+$('pdfgo').addEventListener('click',async()=>{if(!pdfDoc)return;try{const n=Math.min(Math.max(1,+$('pdfpage').value||1),pdfDoc.numPages);msg(`${n} ページ目を画像にしている`);
+ const pg=await pdfDoc.getPage(n),vp=pg.getViewport({scale:3}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+ await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;addImage(`${pdfName} ${n}ページ`,cv.toDataURL('image/jpeg',.9));$('pdfbox').hidden=true}catch(e){msg('このページは画像にできなかった')}});
+const readFile=(file,name)=>{if(!file)return;
+ if(file.type==='application/pdf'||/\.pdf$/i.test(file.name||''))return loadPdf(file);
+ if(!file.type.startsWith('image/')){msg('画像か PDF を入れてほしい');return}
+ const r=new FileReader();r.onload=()=>addImage(name||file.name||('図 '+stamp()),r.result);r.readAsDataURL(file)};
+$('file').addEventListener('change',e=>{readFile(e.target.files[0]);e.target.value=''});
+document.addEventListener('paste',e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(it)readFile(it.getAsFile(),'貼り付けた図 '+stamp())});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();readFile(e.dataTransfer.files[0])});
+
+/* 書き出しと読み込み */
+$('exp').addEventListener('click',()=>{const out={v:1,state:S,img:{}};S.figs.forEach(f=>out.img[f.id]=IMG[f.id]||null);
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download=`図を重ねる_${stamp().slice(0,10)}.json`;a.click();msg('書き出した')});
+$('imp').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';if(!file)return;const r=new FileReader();
+ r.onload=()=>{try{const d=JSON.parse(r.result);let k=0;(d.state?.figs||[]).forEach(f=>{if(S.figs.find(x=>x.id===f.id)||!d.img?.[f.id])return;S.figs.push(f);IMG[f.id]=d.img[f.id];putImg(f.id,d.img[f.id]);k++});
+  let pk=0;(d.state?.pins||[]).forEach(p=>{if(!S.pins.find(x=>x.id===p.id)){S.pins.push(p);pk++}});if(pk)drawPins2();
+  if(k){S.cur=S.figs[S.figs.length-1].id;fShown=null}changed();msg(`${k} 枚の図${pk?`と ${pk} 本のピン`:''}を読み込んだ`)}catch(x){msg('このファイルは読めなかった')}};r.readAsText(file)});
+
+/* ピン。S.pins に {id,lat,lng,name} で残す */
+if(!S.pins)S.pins=[];
+const PM={};let placing=false;
+const pinIcon2=L.divIcon({className:'',html:'<div class="mpin"></div>',iconSize:[26,26],iconAnchor:[13,30],popupAnchor:[0,-30],tooltipAnchor:[12,-17]});
+const elevAt=async(lat,lng)=>{for(const key of ['kyoto05','q1m']){const src=DEMSRC[key],s=src.max,n=2**s*src.size;
+  const X=Math.floor((lng+180)/360*n),la=lat*Math.PI/180,Y=Math.floor((1-Math.log(Math.tan(la)+1/Math.cos(la))/Math.PI)/2*n);
+  const tl=await demTile(src,s,Math.floor(X/src.size),Math.floor(Y/src.size));if(!tl)continue;
+  const v=tl.h[(Y%src.size)*tl.w+X%src.size];if(v===v)return{v,key}}return null};
+const pinPopup=(p,m)=>{const box=document.createElement('div');box.className='pinpop';
+ const inp=document.createElement('input');inp.type='text';inp.placeholder='名前';inp.value=p.name||'';inp.setAttribute('aria-label','ピンの名前');
+ const el=document.createElement('div');el.className='el';el.textContent='標高を調べている…';
+ elevAt(p.lat,p.lng).then(r=>{el.textContent=r?`標高 ${r.v.toFixed(1)} m（${r.key==='kyoto05'?'京都府・滋賀県':'1m'} の標高から）`:'標高は分からなかった'});
+ const hid=document.createElement('button');hid.type='button';hid.textContent='地図に出さない（一覧には残す）';
+ hid.addEventListener('click',()=>{p.hide=true;drawPins2();save()});
+ const del=document.createElement('button');del.type='button';del.textContent='このピンを消す';
+ inp.addEventListener('input',()=>{p.name=inp.value;m.setTooltipContent(esc(p.name||'名前なし'));renderPins();save()});
+ inp.addEventListener('keydown',e=>{if(e.key==='Enter')m.closePopup()});
+ del.addEventListener('click',()=>{S.pins=S.pins.filter(x=>x!==p);drawPins2();save()});
+ box.append(inp,el,hid,del);return box};
+const drawPins2=()=>{for(const id in PM){map.removeLayer(PM[id]);delete PM[id]}
+ S.pins.forEach(p=>{if(p.hide||S.pinsOff)return;const m=L.marker([p.lat,p.lng],{icon:pinIcon2,draggable:true,zIndexOffset:500}).addTo(map);
+  m.bindTooltip(esc(p.name||'名前なし'),{permanent:true,direction:'right',className:'pinlabel'});
+  m.bindPopup(()=>pinPopup(p,m),{minWidth:200});
+  m.on('popupopen',e=>{const i=e.popup.getElement()?.querySelector('input');if(i)setTimeout(()=>i.focus(),30)});
+  m.on('dragend',()=>{const ll=m.getLatLng();p.lat=ll.lat;p.lng=ll.lng;save()});PM[p.id]=m});
+ renderPins()};
+const renderPins=()=>{$('pinall').checked=!S.pinsOff;$('pins').innerHTML=S.pins.map(p=>`<li data-id="${p.id}" class="${p.hide?'off':''}"><input type="checkbox" data-a="show" ${p.hide?'':'checked'} aria-label="${esc(p.name||'名前なし')}を地図に出す"><button class="pgo" type="button" data-a="go">${esc(p.name||'名前なし')}</button><button class="x" type="button" data-a="del" aria-label="${esc(p.name||'名前なし')}のピンを消す">×</button></li>`).join('')};
+$('pins').addEventListener('click',e=>{const li=e.target.closest('li[data-id]'),a=e.target.dataset.a;if(!li||!a)return;const p=S.pins.find(x=>x.id===li.dataset.id);if(!p)return;
+ if(a==='go'){map.setView([p.lat,p.lng],Math.max(map.getZoom(),17));PM[p.id]?.openPopup()}
+ else if(a==='show'){p.hide=!e.target.checked;drawPins2();save()}
+ else if(a==='del'){S.pins=S.pins.filter(x=>x!==p);drawPins2();save()}});
+const setPlacing=on=>{placing=on;$('wrap').classList.toggle('placing',on);$('pinmode').classList.toggle('on',on);$('pinmode').textContent=on?'地図の立てたいところを押す（やめる）':'ピンを立てる';if(on)msg('地図の立てたいところを押す')};
+$('pinmode').addEventListener('click',()=>{if(pairing)setPairing(false);setPlacing(!placing)});
+const addPin=(ll,later)=>{const p={id:'p'+Date.now().toString(36),lat:ll.lat,lng:ll.lng,name:''};S.pins.push(p);setPlacing(false);msg('ピンを立てた。名前を入れて Enter');drawPins2();save();if(!later)setTimeout(()=>PM[p.id]?.openPopup(),0);return p};
+map.on('click',e=>{if(!placing||pairing)return;addPin(e.latlng)});
+/* 右クリックでもすぐ立てられる */
+map.on('contextmenu',e=>{e.originalEvent?.preventDefault();if(pairing||Date.now()-lastPin<1500)return;addPin(e.latlng)});
+$('pinall').addEventListener('change',e=>{S.pinsOff=!e.target.checked;drawPins2();save()});
+drawPins2();
+
+/* 欄の開け閉めを覚える */
+if(!S.fold)S.fold={};
+document.querySelectorAll('aside details[data-k]').forEach(d=>{const k=d.dataset.k;if(k in S.fold)d.open=S.fold[k];d.addEventListener('toggle',()=>{S.fold[k]=d.open;save();if(k==='map'||k==='fig')map.invalidateSize()})});
+
+/* スマホのメニューと、長押しでピン、現在地 */
+const setMenu=on=>{document.body.classList.toggle('menu',on);$('menubtn').setAttribute('aria-expanded',on);$('menubtn').textContent=on?'閉じる':'メニュー'};
+$('menubtn').addEventListener('click',()=>setMenu(!document.body.classList.contains('menu')));
+map.on('click',()=>{if(document.body.classList.contains('menu')&&!placing)setMenu(false)});
+let lastPin=0;
+(()=>{const el=map.getContainer();let tm=null,st=null,lp=null;
+ const clear=()=>{if(tm){clearTimeout(tm);tm=null}};
+ el.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||pairing)return;st=[e.clientX,e.clientY];clear();
+  tm=setTimeout(()=>{tm=null;lastPin=Date.now();lp=addPin(map.mouseEventToLatLng(e),true);if(navigator.vibrate)navigator.vibrate(30)},600)});
+ el.addEventListener('pointermove',e=>{if(st&&Math.hypot(e.clientX-st[0],e.clientY-st[1])>10)clear()});
+ ['pointerup','pointercancel'].forEach(n=>el.addEventListener(n,()=>{clear();if(lp){const id=lp.id;lp=null;setTimeout(()=>PM[id]?.openPopup(),400)}}));
+ map.on('movestart zoomstart',clear)})();
+const LocCtl=L.Control.extend({options:{position:'topleft'},onAdd(){const b=L.DomUtil.create('button','locbtn');b.type='button';b.textContent='現在地';L.DomEvent.disableClickPropagation(b);b.addEventListener('click',()=>toggleLoc(b));return b}});
+let locWatch=null,locMk=null,locCirc=null,locFirst=true;
+const toggleLoc=b=>{if(locWatch!==null){navigator.geolocation.clearWatch(locWatch);locWatch=null;b.classList.remove('on');if(locMk){map.removeLayer(locMk);map.removeLayer(locCirc);locMk=locCirc=null}return}
+ if(!navigator.geolocation){msg('この端末では現在地が取れない');return}
+ b.classList.add('on');locFirst=true;msg('現在地を探している');
+ locWatch=navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude],acc=p.coords.accuracy;
+  if(!locMk){locMk=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[22,22],iconAnchor:[11,11]}),interactive:false,zIndexOffset:900}).addTo(map);locCirc=L.circle(ll,{radius:acc,color:'#2b7bff',weight:1,fillOpacity:.12,interactive:false}).addTo(map)}
+  else{locMk.setLatLng(ll);locCirc.setLatLng(ll).setRadius(acc)}
+  if(locFirst){map.setView(ll,Math.max(map.getZoom(),17));locFirst=false;msg(`現在地（誤差 ${Math.round(acc)} m）`)}},
+  e=>{msg(e.code===1?'現在地を使うのが許されていない。ブラウザの設定で位置情報を許す':'現在地が取れなかった');b.classList.remove('on');navigator.geolocation.clearWatch(locWatch);locWatch=null},
+  {enableHighAccuracy:true,maximumAge:5000,timeout:20000})};
+new LocCtl().addTo(map);
+
+/* 起動 */
+renderLayers();syncTiles();changed();
+Promise.all(S.figs.map(async f=>{IMG[f.id]=await getImg(f.id)})).then(()=>{
+ const lost=S.figs.filter(f=>!IMG[f.id]);changed();
+ if(lost.length)msg(`${lost.length} 枚の図の画像がこのブラウザに残っていなかった。書き出したファイルから読み込んでほしい`)});
+}
+</script>
+</body>
+</html>
