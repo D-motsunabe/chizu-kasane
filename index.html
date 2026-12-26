@@ -130,33 +130,6 @@ aside .btn{min-height:38px}
 <header class="top"><h1>図を重ねる</h1><button id="menubtn" type="button" aria-expanded="false" aria-controls="side">メニュー</button><span id="msg">図を読み込むか、画面の切り抜きを Ctrl+V で貼り付けると始まる</span></header>
 <div class="wrap" id="wrap">
 <aside id="side">
-<details class="sec" data-k="fig" open><summary>図</summary>
-<label class="btn ghost">図を読み込む<input type="file" id="file" accept="image/*,application/pdf" hidden></label>
-<p class="hint">画像か PDF。切り抜きは Ctrl+V、ファイルはここへ落としてもいい。</p>
-<div id="pdfbox" hidden><span id="pdfname"></span><br><input id="pdfpage" type="number" min="1" value="1"> ページ目（全 <span id="pdfn"></span> ページ）<button class="btn ghost" id="pdfgo" type="button" style="margin-top:6px">このページを図にする</button></div>
-<ul id="figs"></ul>
-<label class="row rl">濃さ<input type="range" id="op" min="0" max="100" value="70" aria-label="選んでいる図の濃さ"></label>
-<div id="srcbox" hidden>
-<label class="srcl">出どころ（URL やメモ）<textarea id="fsrc" rows="2" placeholder="https://… や「京都府教育委員会『〇〇』p.12」など"></textarea></label>
-<div id="srclinks"></div>
-</div>
-</details>
-
-<details class="sec" data-k="pair" open><summary>合わせる</summary>
-<button class="btn go" id="pair" type="button">点を合わせる</button>
-<p class="hint">図と地図で同じ場所を交互に押す。印はドラッグで動かせる。</p>
-<ol id="pts"></ol>
-<div id="fit">まだ点がない</div>
-<button class="btn ghost" id="goto" type="button">図のところへ移動</button>
-</details>
-
-<details class="sec" data-k="pin" open><summary>ピン</summary>
-<p class="hint">地図を右クリック（スマホは長押し）すると立つ。押すと名前を直せる。</p>
-<button class="btn ghost" id="pinmode" type="button">ピンを立てる</button>
-<label class="row pinall"><input type="checkbox" id="pinall">ピンを地図に出す</label>
-<ul id="pins"></ul>
-</details>
-
 <details class="sec" data-k="map" open><summary>地図</summary>
 <p class="hint">印を付けた地図が出る。上にあるほど手前。</p>
 <ul id="layers"></ul>
@@ -170,6 +143,32 @@ aside .btn{min-height:38px}
 <input type="text" id="turl" placeholder="https://…/{z}/{x}/{y}.png">
 <input type="text" id="tname" placeholder="名前（なくてもいい）">
 <button class="btn ghost" id="tadd" type="button">この URL を足す</button>
+</details>
+</details>
+
+<details class="sec" data-k="pin" open><summary>ピン</summary>
+<p class="hint">地図を右クリック（スマホは長押し）すると立つ。押すと名前を直せる。</p>
+<button class="btn ghost" id="pinmode" type="button">ピンを立てる</button>
+<label class="row pinall"><input type="checkbox" id="pinall">ピンを地図に出す</label>
+<ul id="pins"></ul>
+</details>
+
+<details class="sec" data-k="fig" open><summary>図</summary>
+<label class="btn ghost">図を読み込む<input type="file" id="file" accept="image/*,application/pdf" hidden></label>
+<p class="hint">画像か PDF。切り抜きは Ctrl+V、ファイルはここへ落としてもいい。</p>
+<div id="pdfbox" hidden><span id="pdfname"></span><br><input id="pdfpage" type="number" min="1" value="1"> ページ目（全 <span id="pdfn"></span> ページ）<button class="btn ghost" id="pdfgo" type="button" style="margin-top:6px">このページを図にする</button></div>
+<ul id="figs"></ul>
+<label class="row rl">濃さ<input type="range" id="op" min="0" max="100" value="70" aria-label="選んでいる図の濃さ"></label>
+<div id="srcbox" hidden>
+<label class="srcl">出どころ（URL やメモ）<textarea id="fsrc" rows="2" placeholder="https://… や「京都府教育委員会『〇〇』p.12」など"></textarea></label>
+<div id="srclinks"></div>
+</div>
+<details class="sub" data-k="pair" open><summary>合わせる</summary>
+<button class="btn go" id="pair" type="button">点を合わせる</button>
+<p class="hint">図と地図で同じ場所を交互に押す。印はドラッグで動かせる。</p>
+<ol id="pts"></ol>
+<div id="fit">まだ点がない</div>
+<button class="btn ghost" id="goto" type="button">図のところへ移動</button>
 </details>
 </details>
 
