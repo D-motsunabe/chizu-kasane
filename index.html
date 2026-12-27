@@ -670,7 +670,7 @@ let lastPin=0;
  el.addEventListener('pointermove',e=>{if(st&&Math.hypot(e.clientX-st[0],e.clientY-st[1])>10)clear()});
  ['pointerup','pointercancel'].forEach(n=>el.addEventListener(n,()=>{clear();if(lp){const id=lp.id;lp=null;setTimeout(()=>PM[id]?.openPopup(),400)}}));
  map.on('movestart zoomstart',clear)})();
-const LocCtl=L.Control.extend({options:{position:'topleft'},onAdd(){const b=L.DomUtil.create('button','locbtn');b.type='button';b.textContent='現在地';L.DomEvent.disableClickPropagation(b);b.addEventListener('click',()=>toggleLoc(b));return b}});
+const LocCtl=L.Control.extend({options:{position:'topleft'},onAdd(){const b=L.DomUtil.create('button','locbtn');b.type='button';b.textContent='現在地';L.DomEvent.disableClickPropagation(b);b.addEventListener('click',()=>toggleLoc(b));this.btn=b;return b}});
 let locWatch=null,locMk=null,locCirc=null,locFirst=true,heading=null,orientOn=false,lastAcc=null;
 /* アプリのときだけ使える力：画面を消しても続く位置の記録（BackgroundGeolocation）と、衛星の数（Gnss） */
 const BG=NATIVE?Capacitor.registerPlugin('BackgroundGeolocation'):null,GNSS=NATIVE?Capacitor.registerPlugin('Gnss'):null;
@@ -698,17 +698,19 @@ const startOrient=()=>{if(orientOn)return;orientOn=true;
  /* iPhone は向きを使ってよいか聞く（許されるまで向きは届かない） */
  try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().catch(()=>{})}catch(e){}};
 const stopOrient=()=>{orientOn=false;compassOff('loc');window.removeEventListener('deviceorientationabsolute',onOrient);window.removeEventListener('deviceorientation',onOrient);if(!rec)heading=null};
-const toggleLoc=b=>{if(locWatch!==null){navigator.geolocation.clearWatch(locWatch);locWatch=null;stopOrient();gnssOff('loc');lastAcc=null;if(typeof drawRecBar==='function')drawRecBar();b.classList.remove('on');if(!rec)dropMe();return}
+const toggleLoc=b=>{if(locWatch!==null){navigator.geolocation.clearWatch(locWatch);locWatch=null;stopOrient();gnssOff('loc');lastAcc=null;if(typeof drawRecBar==='function')drawRecBar();b.classList.remove('on');if(!rec)dropMe();S.locOn=false;save();return}
  if(!navigator.geolocation){msg('この端末では現在地が取れない');return}
- b.classList.add('on');locFirst=true;msg('現在地を探している');startOrient();gnssOn('loc');
+ b.classList.add('on');locFirst=true;S.locOn=true;save();msg('現在地を探している');startOrient();gnssOn('loc');
  locWatch=navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude],acc=p.coords.accuracy;
   placeMe(ll,acc);tellPlace(ll[0],ll[1]);
   lastAcc=Math.round(acc);if(typeof drawRecBar==='function')drawRecBar();
   if(!orientOn&&p.coords.heading!=null&&!isNaN(p.coords.heading)&&(p.coords.speed||0)>.5)setHeading(p.coords.heading);
   if(locFirst){map.setView(ll,Math.max(map.getZoom(),17));locFirst=false;msg(`現在地（誤差 ${Math.round(acc)} m）`)}},
-  e=>{msg(e.code===1?'現在地を使うのが許されていない。ブラウザの設定で位置情報を許す':'現在地が取れなかった');b.classList.remove('on');navigator.geolocation.clearWatch(locWatch);locWatch=null;stopOrient()},
+  e=>{msg(e.code===1?'現在地を使うのが許されていない。ブラウザの設定で位置情報を許す':'現在地が取れなかった');if(e.code===1){S.locOn=false;save()}b.classList.remove('on');navigator.geolocation.clearWatch(locWatch);locWatch=null;stopOrient()},
   {enableHighAccuracy:true,maximumAge:5000,timeout:20000})};
-new LocCtl().addTo(map);
+const locCtl=new LocCtl().addTo(map);
+/* 現在地を入れたままにしていたら、開いたときにも出す（切るまで出しっぱなし） */
+if(S.locOn)setTimeout(()=>toggleLoc(locCtl.btn),300);
 /* 記録：YAMAP のように、記録を始めてからの道のり・時間・のぼりを出し、歩いた線を残す。
    ブラウザは画面を消すと位置を取れないので、記録中は画面を点けたままにする（Wake Lock） */
 if(!S.tracks)S.tracks=[];
@@ -725,12 +727,13 @@ const recLayers={};
 const showTrack=tr=>{if(recLayers[tr.id])map.removeLayer(recLayers[tr.id]);if(tr.hide||tr.pts.length<2)return;
  recLayers[tr.id]=L.polyline(tr.pts.map(p=>[p[0],p[1]]),{color:TCOL,weight:4,opacity:.85,interactive:false}).addTo(map)};
 const renderTracks=()=>{$('tracks').innerHTML=S.tracks.map(tr=>{const st=trackStats(tr.pts);return `<li data-id="${tr.id}"><input type="checkbox" data-a="show" ${tr.hide?'':'checked'} aria-label="${esc(tr.name)}を地図に出す"><span class="tn" title="${esc(tr.name)}">${esc(tr.name)}（${(st.d/1000).toFixed(1)} km）</span><button type="button" data-a="go">見る</button><button type="button" data-a="gpx">GPX</button><button type="button" data-a="json" title="一回ごとの位置・誤差・標高・速さ・向き・衛星をJSONで書き出す">データ</button><button type="button" data-a="del" aria-label="${esc(tr.name)}を消す">×</button></li>`}).join('')};
+const APPV='0.2.1';
 const fileBase=tr=>tr.name.replace(/[^0-9A-Za-z一-龥ぁ-んァ-ン _.-]/g,'_');
 /* アプリ（WebView）ではリンクからのダウンロードが動かないので、端末の「ダウンロード」のフォルダに書く */
 const saveText=async(name,mime,text)=>{if(GNSS){try{const r=await GNSS.saveFile({name,mime,text});msg(`保存した：${r.path}`)}catch(e){msg('保存できなかった')}return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 const exportTicks=async tr=>{const ticks=(await getTicks(tr.id)).sort((a,b)=>a.t-b.t).map(({tr:_,...t})=>t),st=trackStats(tr.pts);
- const out={app:'図を重ねる',name:tr.name,start:new Date(tr.t0).toISOString(),end:tr.pts.length?new Date(tr.pts[tr.pts.length-1][2]).toISOString():null,
+ const out={app:'図を重ねる',app_version:APPV,platform:NATIVE?'Android アプリ':'ブラウザ',user_agent:navigator.userAgent,exported:new Date().toISOString(),name:tr.name,start:new Date(tr.t0).toISOString(),end:tr.pts.length?new Date(tr.pts[tr.pts.length-1][2]).toISOString():null,
   distance_m:Math.round(st.d),climb_m:Math.round(st.up),descent_m:Math.round(st.dn),
   fields:{t:'時刻（ミリ秒）',acc:'水平の誤差の目安（m）',alt:'GPSの高さ（m、楕円体高のことがある）',altAcc:'高さの誤差（m）',speed:'速さ（m/秒）',course:'GPSの進む向き（度）',heading:'端末の向き（真北から時計回りの度）',headingAcc:'方位センサーの確かさ（0〜3、3がいちばん良い）',sats:'衛星（used=位置に使った数、total=見えている数、used_by=種類ごと、cn0=電波の強さの平均 dB-Hz）',elev:'地図の標高（m）',elevSrc:'標高の出どころ',line:'線に使ったか',skip:'線に使わなかったわけ'},
   points:tr.pts.map(p=>({time:new Date(p[2]).toISOString(),lat:p[0],lon:p[1],acc:p[3],elev:p[4]})),
