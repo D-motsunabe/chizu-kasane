@@ -1,12 +1,29 @@
 package io.github.dmotsunabe.chizukasane;
 
 import android.Manifest;
+import android.content.ContentValues;
 import android.content.Context;
+import android.database.Cursor;
+import android.hardware.GeomagneticField;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.location.GnssStatus;
 import android.location.LocationManager;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.provider.MediaStore;
+import android.view.Surface;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -31,6 +48,10 @@ import com.getcapacitor.annotation.PermissionCallback;
 public class GnssPlugin extends Plugin {
     private LocationManager lm;
     private GnssStatus.Callback cb;
+    private SensorManager sm;
+    private SensorEventListener compass;
+    private volatile float decl = 0f;
+    private volatile int compassAcc = -1;
 
     @PluginMethod
     public void start(PluginCall call) {
@@ -102,6 +123,106 @@ public class GnssPlugin extends Plugin {
 
     @PermissionCallback
     private void afterNotifications(PluginCall call) { call.resolve(); }
+
+    /** 方位（端末の向き）。回転ベクトルのセンサーから、真北から時計回りの角度を 0.1 秒ごとに流す */
+    @PluginMethod
+    public void startCompass(PluginCall call) {
+        place(call);
+        if (compass != null) { call.resolve(); return; }
+        sm = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+        Sensor s = sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        if (s == null && sm != null) s = sm.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
+        if (s == null) { call.reject("方位のセンサーがない"); return; }
+        final float[] rm = new float[9], rr = new float[9], o = new float[3];
+        compass = new SensorEventListener() {
+            long last = 0;
+            @Override
+            public void onSensorChanged(SensorEvent e) {
+                long now = SystemClock.elapsedRealtime();
+                if (now - last < 100) return;
+                last = now;
+                SensorManager.getRotationMatrixFromVector(rm, e.values);
+                int rot = Surface.ROTATION_0;
+                try { rot = getActivity().getWindowManager().getDefaultDisplay().getRotation(); } catch (Exception ex) { }
+                int ax = SensorManager.AXIS_X, ay = SensorManager.AXIS_Y;
+                if (rot == Surface.ROTATION_90) { ax = SensorManager.AXIS_Y; ay = SensorManager.AXIS_MINUS_X; }
+                else if (rot == Surface.ROTATION_180) { ax = SensorManager.AXIS_MINUS_X; ay = SensorManager.AXIS_MINUS_Y; }
+                else if (rot == Surface.ROTATION_270) { ax = SensorManager.AXIS_MINUS_Y; ay = SensorManager.AXIS_X; }
+                SensorManager.remapCoordinateSystem(rm, ax, ay, rr);
+                SensorManager.getOrientation(rr, o);
+                /* 縦に立てて持っているときは、画面の上ではなく背面（カメラ）の向きを使う */
+                if (Math.abs(o[1]) > 1.0 && rot == Surface.ROTATION_0) {
+                    SensorManager.remapCoordinateSystem(rm, SensorManager.AXIS_X, SensorManager.AXIS_Z, rr);
+                    SensorManager.getOrientation(rr, o);
+                }
+                double mag = (Math.toDegrees(o[0]) + 360) % 360;
+                double h = (mag + decl + 360) % 360;
+                JSObject j = new JSObject();
+                j.put("heading", Math.round(h * 10) / 10.0);
+                j.put("magnetic", Math.round(mag * 10) / 10.0);
+                j.put("declination", Math.round(decl * 10) / 10.0);
+                j.put("accuracy", compassAcc);
+                notifyListeners("heading", j);
+            }
+            @Override
+            public void onAccuracyChanged(Sensor sensor, int a) { compassAcc = a; }
+        };
+        sm.registerListener(compass, s, SensorManager.SENSOR_DELAY_UI);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stopCompass(PluginCall call) {
+        if (sm != null && compass != null) sm.unregisterListener(compass);
+        compass = null;
+        call.resolve();
+    }
+
+    /** 偏角（磁北と真北のずれ）を、いまいる場所で計り直す */
+    @PluginMethod
+    public void setPlace(PluginCall call) { place(call); call.resolve(); }
+
+    private void place(PluginCall call) {
+        Double lat = call.getDouble("lat"), lon = call.getDouble("lon");
+        if (lat == null || lon == null) return;
+        decl = new GeomagneticField(lat.floatValue(), lon.floatValue(), 0f, System.currentTimeMillis()).getDeclination();
+    }
+
+    /** 書き出したファイルを、端末の「ダウンロード/図を重ねる」に保存する（WebView ではリンクからのダウンロードが動かないため） */
+    @PluginMethod
+    public void saveFile(PluginCall call) {
+        String name = call.getString("name", "data.txt"), mime = call.getString("mime", "text/plain"), text = call.getString("text", "");
+        byte[] b = text.getBytes(StandardCharsets.UTF_8);
+        try {
+            String where;
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/図を重ねる");
+                Uri u = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (u == null) throw new Exception("保存先を作れない");
+                try (OutputStream os = getContext().getContentResolver().openOutputStream(u)) { os.write(b); }
+                String shown = name;
+                try (Cursor c = getContext().getContentResolver().query(u, new String[]{ MediaStore.MediaColumns.DISPLAY_NAME }, null, null, null)) {
+                    if (c != null && c.moveToFirst()) shown = c.getString(0);
+                }
+                where = "ダウンロード/図を重ねる/" + shown;
+            } else {
+                File d = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (d == null) throw new Exception("保存先がない");
+                d.mkdirs();
+                File f = new File(d, name);
+                try (FileOutputStream os = new FileOutputStream(f)) { os.write(b); }
+                where = f.getAbsolutePath();
+            }
+            JSObject r = new JSObject();
+            r.put("path", where);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("保存できなかった：" + e.getMessage());
+        }
+    }
 
     private static String name(int t) {
         switch (t) {
