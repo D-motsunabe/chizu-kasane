@@ -109,6 +109,16 @@ aside .btn{min-height:38px}
 #menubtn{display:none}
 .locbtn{background:#fff;border:2px solid rgba(0,0,0,.25);border-radius:6px;font:700 13px/1 "M PLUS 2",sans-serif;color:var(--main);padding:8px 10px;cursor:pointer}
 .locbtn.on{background:var(--main);color:#fff}
+.recbtn.on{background:#d33;border-color:#d33;color:#fff}
+#recbar{position:absolute;right:8px;top:8px;z-index:1000;max-width:calc(100% - 76px);background:rgba(255,255,255,.95);border:2px solid #d33;border-radius:10px;padding:5px 10px;font:700 13px/1.35 "M PLUS 2",sans-serif;color:#222;display:flex;flex-wrap:wrap;gap:2px 12px;pointer-events:none}
+#recbar span{white-space:nowrap}
+#recbar[hidden]{display:none}
+#recbar b{font-size:16px;color:#d33}
+#tracks{list-style:none;margin:0 0 8px;padding:0 4px 0 0;max-height:200px;overflow-y:auto}
+#tracks:empty{display:none}
+#tracks li{display:flex;align-items:center;gap:6px;padding:6px 8px;margin:0 0 4px;background:#fff;border-radius:8px;border:1px solid #d6deec;font-size:13px}
+#tracks li .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tracks li button{background:none;border:0;font:700 12px/1 "M PLUS 2",sans-serif;color:var(--main);cursor:pointer;padding:4px}
 .me{width:16px;height:16px;border-radius:50%;background:#2b7bff;border:3px solid #fff;box-shadow:0 0 0 2px rgba(43,123,255,.35),0 1px 4px rgba(0,0,0,.4)}
 @media (max-width:760px){
  .top{padding:6px 10px;gap:10px}
@@ -171,6 +181,11 @@ aside input[type=checkbox]{width:18px;height:18px;flex:none;margin:0 2px 0 0;acc
 <button class="btn ghost" id="pinmode" type="button">ピンを立てる</button>
 <label class="row pinall"><input type="checkbox" id="pinall">ピンを地図に出す</label>
 <ul id="pins"></ul>
+</details>
+
+<details class="sec" data-k="rec" open><summary>記録</summary>
+<p class="hint">地図の左上の「記録」で、歩いた道を線で残す。画面を消すと記録が止まるので、記録中は画面を点けたままにする。</p>
+<ul id="tracks"></ul>
 </details>
 
 <details class="sec" data-k="fig" open><summary>図</summary>
@@ -242,6 +257,7 @@ const DEMSRC={
  /* 京都府と滋賀県の林野庁の標高タイルを一つにする。府県境では京都府を先に使い、欠けたところを滋賀県で埋める */
  kyoto05:{urls:['https://rinya-geospatial.com/tiles/dem_26/{z}/{x}/{y}.png','https://rinya-geospatial.com/tiles/dem_25/{z}/{x}/{y}.png'],url:'kinki',size:256,max:18,
   att:'<a href="https://www.geospatial.jp/ckan/dataset/rinya-kyoto-maptiles" target="_blank" rel="noopener">京都府・DEM（林野庁加工）</a>・<a href="https://www.geospatial.jp/ckan/dataset/rinya-shiga-maptiles" target="_blank" rel="noopener">滋賀県・DEM（林野庁加工）</a>の標高を加工して作成'},
+ gsi5a:{url:'https://cyberjapandata.gsi.go.jp/xyz/dem5a_png/{z}/{x}/{y}.png',size:256,max:15,att:'地理院タイル（標高タイル）'},
  q1m:{url:'https://mapdata.qchizu.jp/d52001/202606-dem1a/{z}/{x}/{y}.webp',size:512,max:16,
   att:'<a href="https://qchizu.jp/maps/" target="_blank" rel="noopener">Q地図タイル</a>（測量法に基づく国土地理院長承認（使用）R8JHs274）の標高を加工して作成'}
 };
@@ -596,14 +612,14 @@ $('imp').addEventListener('change',e=>{const file=e.target.files[0];e.target.val
 if(!S.pins)S.pins=[];
 const PM={};let placing=false;
 const pinIcon2=L.divIcon({className:'',html:'<div class="mpin"></div>',iconSize:[26,26],iconAnchor:[13,30],popupAnchor:[0,-30],tooltipAnchor:[12,-17]});
-const elevAt=async(lat,lng)=>{for(const key of ['kyoto05','q1m']){const src=DEMSRC[key],s=src.max,n=2**s*src.size;
+const elevAt=async(lat,lng)=>{for(const key of ['kyoto05',...(PUBLIC?[]:['q1m']),'gsi5a']){const src=DEMSRC[key],s=src.max,n=2**s*src.size;
   const X=Math.floor((lng+180)/360*n),la=lat*Math.PI/180,Y=Math.floor((1-Math.log(Math.tan(la)+1/Math.cos(la))/Math.PI)/2*n);
   const tl=await demTile(src,s,Math.floor(X/src.size),Math.floor(Y/src.size));if(!tl)continue;
   const v=tl.h[(Y%src.size)*tl.w+X%src.size];if(v===v)return{v,key}}return null};
 const pinPopup=(p,m)=>{const box=document.createElement('div');box.className='pinpop';
  const inp=document.createElement('input');inp.type='text';inp.placeholder='名前';inp.value=p.name||'';inp.setAttribute('aria-label','ピンの名前');
  const el=document.createElement('div');el.className='el';el.textContent='標高を調べている…';
- elevAt(p.lat,p.lng).then(r=>{el.textContent=r?`標高 ${r.v.toFixed(1)} m（${r.key==='kyoto05'?'京都府・滋賀県':'1m'} の標高から）`:'標高は分からなかった'});
+ elevAt(p.lat,p.lng).then(r=>{el.textContent=r?`標高 ${r.v.toFixed(1)} m（${({kyoto05:'京都府・滋賀県',q1m:'Q地図 1m',gsi5a:'地理院 5m'})[r.key]} の標高から）`:'標高は分からなかった'});
  const hid=document.createElement('button');hid.type='button';hid.textContent='地図に出さない（一覧には残す）';
  hid.addEventListener('click',()=>{p.hide=true;drawPins2();save()});
  const del=document.createElement('button');del.type='button';del.textContent='このピンを消す';
@@ -670,6 +686,53 @@ const toggleLoc=b=>{if(locWatch!==null){navigator.geolocation.clearWatch(locWatc
   e=>{msg(e.code===1?'現在地を使うのが許されていない。ブラウザの設定で位置情報を許す':'現在地が取れなかった');b.classList.remove('on');navigator.geolocation.clearWatch(locWatch);locWatch=null;stopOrient()},
   {enableHighAccuracy:true,maximumAge:5000,timeout:20000})};
 new LocCtl().addTo(map);
+/* 記録：YAMAP のように、記録を始めてからの道のり・時間・のぼりを出し、歩いた線を残す。
+   ブラウザは画面を消すと位置を取れないので、記録中は画面を点けたままにする（Wake Lock） */
+if(!S.tracks)S.tracks=[];
+const recBar=document.createElement('div');recBar.id='recbar';recBar.hidden=true;map.getContainer().appendChild(recBar);
+let rec=null,recWatch=null,recLine=null,recStart=null,wake=null,recTimer=null;
+const TCOL='#1f5eff';
+const distM=(a,b)=>map.distance([a[0],a[1]],[b[0],b[1]]);
+const trackStats=pts=>{let d=0,up=0,dn=0,last=null;for(let i=0;i<pts.length;i++){if(i)d+=distM(pts[i-1],pts[i]);const e=pts[i][4];if(e!=null){if(last==null)last=e;else{const de=e-last;if(de>=3){up+=de;last=e}else if(de<=-3){dn-=de;last=e}}}}return {d,up,dn}};
+const fmtT=ms=>{const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}時間${m}分`:`${m}分${s%60}秒`};
+const drawRecBar=()=>{if(!rec){recBar.hidden=true;return}const st=trackStats(rec.pts),last=rec.pts[rec.pts.length-1];
+ recBar.hidden=false;recBar.innerHTML=`<span>時間 <b>${fmtT(Date.now()-rec.t0)}</b></span><span>道のり <b>${(st.d/1000).toFixed(2)}</b> km</span><span>のぼり <b>${Math.round(st.up)}</b> m</span>${last&&last[4]!=null?`<span>標高 <b>${Math.round(last[4])}</b> m</span>`:''}`};
+const recLayers={};
+const showTrack=tr=>{if(recLayers[tr.id])map.removeLayer(recLayers[tr.id]);if(tr.hide||tr.pts.length<2)return;
+ recLayers[tr.id]=L.polyline(tr.pts.map(p=>[p[0],p[1]]),{color:TCOL,weight:4,opacity:.85,interactive:false}).addTo(map)};
+const renderTracks=()=>{$('tracks').innerHTML=S.tracks.map(tr=>{const st=trackStats(tr.pts);return `<li data-id="${tr.id}"><input type="checkbox" data-a="show" ${tr.hide?'':'checked'} aria-label="${esc(tr.name)}を地図に出す"><span class="tn" title="${esc(tr.name)}">${esc(tr.name)}（${(st.d/1000).toFixed(1)} km）</span><button type="button" data-a="go">見る</button><button type="button" data-a="gpx">GPX</button><button type="button" data-a="del" aria-label="${esc(tr.name)}を消す">×</button></li>`}).join('')};
+$('tracks').addEventListener('click',e=>{const li=e.target.closest('li[data-id]'),a=e.target.dataset.a;if(!li||!a)return;const tr=S.tracks.find(x=>x.id===li.dataset.id);if(!tr)return;
+ if(a==='show'){tr.hide=!e.target.checked;showTrack(tr);save()}
+ else if(a==='go'&&tr.pts.length)map.fitBounds(L.latLngBounds(tr.pts.map(p=>[p[0],p[1]])),{padding:[30,30]});
+ else if(a==='gpx'){const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="図を重ねる" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${esc(tr.name)}</name><trkseg>\n`+tr.pts.map(p=>`<trkpt lat="${p[0].toFixed(7)}" lon="${p[1].toFixed(7)}">${p[4]!=null?`<ele>${p[4].toFixed(1)}</ele>`:''}<time>${new Date(p[2]).toISOString()}</time></trkpt>`).join('\n')+`\n</trkseg></trk></gpx>\n`;
+  const a2=document.createElement('a');a2.href=URL.createObjectURL(new Blob([g],{type:'application/gpx+xml'}));a2.download=tr.name.replace(/[^0-9A-Za-z一-龥ぁ-んァ-ン _.-]/g,'_')+'.gpx';a2.click();setTimeout(()=>URL.revokeObjectURL(a2.href),2000)}
+ else if(a==='del'){if(!confirm(`「${tr.name}」の記録を消す？`))return;if(recLayers[tr.id])map.removeLayer(recLayers[tr.id]);S.tracks=S.tracks.filter(x=>x!==tr);renderTracks();save()}});
+const keepAwake=async()=>{try{if('wakeLock' in navigator&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen')}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(rec&&document.visibilityState==='visible')keepAwake()});
+const startRec=btn=>{if(!navigator.geolocation){msg('この端末では現在地が取れない');return}
+ const d=new Date(),name=`${d.getMonth()+1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')} からの記録`;
+ rec={id:'t'+Date.now().toString(36),name,t0:Date.now(),pts:[]};S.rec=rec;btn.classList.add('on');btn.textContent='記録を終える';
+ recLine=L.polyline([],{color:TCOL,weight:5,opacity:.9,interactive:false}).addTo(map);keepAwake();
+ recWatch=navigator.geolocation.watchPosition(async p=>{const c=p.coords;if(c.accuracy>60)return;const pt=[c.latitude,c.longitude,p.timestamp,Math.round(c.accuracy),null];
+  const last=rec.pts[rec.pts.length-1];if(last&&distM(last,pt)<Math.max(5,c.accuracy/3))return;
+  rec.pts.push(pt);recLine.addLatLng([pt[0],pt[1]]);
+  if(!recStart){recStart=L.circleMarker([pt[0],pt[1]],{radius:7,color:'#fff',weight:3,fillColor:TCOL,fillOpacity:1,interactive:false}).addTo(map)}
+  try{const r=await elevAt(pt[0],pt[1]);if(r)pt[4]=Math.round(r.v*10)/10}catch(e){}
+  save();drawRecBar()},e=>{if(e.code===1)msg('位置情報が許されていないので記録できない')},{enableHighAccuracy:true,maximumAge:3000,timeout:30000});
+ recTimer=setInterval(drawRecBar,1000);drawRecBar();msg('記録を始めた。画面は点けたままにしてね')};
+const stopRec=btn=>{if(recWatch!==null)navigator.geolocation.clearWatch(recWatch);recWatch=null;clearInterval(recTimer);
+ try{wake&&wake.release()}catch(e){}wake=null;btn.classList.remove('on');btn.textContent='記録';
+ if(recLine){map.removeLayer(recLine);recLine=null}if(recStart){map.removeLayer(recStart);recStart=null}
+ if(rec&&rec.pts.length>1){S.tracks.unshift(rec);showTrack(rec);msg(`記録を残した：${rec.name}`)}else msg('点が少なかったので残さなかった');
+ rec=null;delete S.rec;renderTracks();drawRecBar();save()};
+const RecCtl=L.Control.extend({options:{position:'topleft'},onAdd(){const b=L.DomUtil.create('button','locbtn recbtn');b.type='button';b.textContent='記録';L.DomEvent.disableClickPropagation(b);
+ b.addEventListener('click',()=>{if(rec){if(confirm('記録を終える？'))stopRec(b)}else startRec(b)});this.btn=b;return b}});
+const recCtl=new RecCtl().addTo(map);
+S.tracks.forEach(showTrack);renderTracks();
+/* 記録の途中でページが閉じたら、次に開いたときに続きから記録する */
+if(S.rec&&S.rec.pts){const r0=S.rec;startRec(recCtl.btn);rec.id=r0.id;rec.name=r0.name;rec.t0=r0.t0;rec.pts=r0.pts;S.rec=rec;recLine.setLatLngs(rec.pts.map(p=>[p[0],p[1]]));
+ if(rec.pts.length)recStart=L.circleMarker([rec.pts[0][0],rec.pts[0][1]],{radius:7,color:'#fff',weight:3,fillColor:TCOL,fillOpacity:1,interactive:false}).addTo(map);msg('前の記録の続きから記録している')}
+
 
 /* オフライン。サービスワーカーがページと地図のタイルを端末に残し、電波がないときはそこから出す */
 const TCACHE='chizu-tiles-v1';
