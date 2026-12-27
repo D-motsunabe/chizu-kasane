@@ -246,13 +246,42 @@ const DEMSRC={
   att:'<a href="https://qchizu.jp/maps/" target="_blank" rel="noopener">Q地図タイル</a>（測量法に基づく国土地理院長承認（使用）R8JHs274）の標高を加工して作成'}
 };
 const demCache=new Map();
+/* 標高タイルを数に直す。PNG は自分で解く：Brave などは指紋対策でキャンバスから読む色をわざと少し狂わせるので、
+   キャンバスを通すと赤の値が 1 ずれた点が 655 m の針になり、赤色立体に四角い黒い点が出る。
+   PNG 以外（Q地図の webp）はキャンバスで読み、ありえない針はまわりの中央値で埋める */
+const rgbToH=(r,g,b)=>{if(r===128&&g===0&&b===0)return NaN;let v=r*65536+g*256+b;if(v>=8388608)v-=16777216;return v*.01};
+const decodePNG=async buf=>{const u=new Uint8Array(buf),dv=new DataView(buf);
+ if(u[0]!==137||u[1]!==80||u[2]!==78||u[3]!==71)return null;
+ let i=8,w=0,h=0,bd=0,ct=0,il=0;const idat=[];
+ while(i<u.length){const len=dv.getUint32(i),typ=String.fromCharCode(u[i+4],u[i+5],u[i+6],u[i+7]);
+  if(typ==='IHDR'){w=dv.getUint32(i+8);h=dv.getUint32(i+12);bd=u[i+16];ct=u[i+17];il=u[i+20]}
+  else if(typ==='IDAT')idat.push(u.subarray(i+8,i+8+len));else if(typ==='IEND')break;i+=12+len}
+ if(bd!==8||il!==0||(ct!==2&&ct!==6)||typeof DecompressionStream==='undefined')return null;
+ const raw=new Uint8Array(await new Response(new Blob(idat).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+ const bpp=ct===6?4:3,stride=w*bpp,px=new Uint8Array(stride*h);
+ for(let y=0;y<h;y++){const f=raw[y*(stride+1)],src=y*(stride+1)+1,o=y*stride,pr=o-stride;
+  for(let x=0;x<stride;x++){const v=raw[src+x],a=x>=bpp?px[o+x-bpp]:0,up=y?px[pr+x]:0,c=(x>=bpp&&y)?px[pr+x-bpp]:0;let r;
+   switch(f){case 0:r=v;break;case 1:r=v+a;break;case 2:r=v+up;break;case 3:r=v+((a+up)>>1);break;
+    case 4:{const p0=a+up-c,pa=Math.abs(p0-a),pb=Math.abs(p0-up),pc=Math.abs(p0-c);r=v+(pa<=pb&&pa<=pc?a:pb<=pc?up:c);break}default:return null}
+   px[o+x]=r&255}}
+ const hh=new Float32Array(w*h);
+ for(let k=0;k<w*h;k++){const q=k*bpp;hh[k]=ct===6&&px[q+3]===0?NaN:rgbToH(px[q],px[q+1],px[q+2])}
+ return {w,h:hh}};
+const despike=t=>{const w=t.w,H=t.h,n=H.length/w,out=Float32Array.from(H),nb=[];
+ for(let y=1;y<n-1;y++)for(let x=1;x<w-1;x++){const v=H[y*w+x];if(v!==v)continue;nb.length=0;
+  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){if(!i&&!j)continue;const q=H[(y+j)*w+x+i];if(q===q)nb.push(q)}
+  if(nb.length<5)continue;nb.sort((p,q)=>p-q);const m=nb[nb.length>>1];if(Math.abs(v-m)>150)out[y*w+x]=m}
+ return {w,h:out}};
+window.__dem={decodePNG,despike,rgbToH};/* 確かめ用 */
 const demTile=(src,s,x,y)=>{if(src.urls)return demMulti(src,s,x,y);const k=src.url+s+'/'+x+'/'+y;if(demCache.has(k))return demCache.get(k);
- const p=fetch(src.url.replace('{z}',s).replace('{x}',x).replace('{y}',y)).then(r=>r.ok?r.blob():null)
-  .then(b=>b?createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'}):null)
-  .then(bm=>{if(!bm)return null;const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;
+ const url=src.url.replace('{z}',s).replace('{x}',x).replace('{y}',y);
+ const viaCanvas=blob=>createImageBitmap(blob,{colorSpaceConversion:'none',premultiplyAlpha:'none'}).then(bm=>{const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;
    const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bm,0,0);const d=g.getImageData(0,0,c.width,c.height).data,n=c.width*c.height,h=new Float32Array(n);
-   for(let i=0;i<n;i++){const r=d[i*4],gg=d[i*4+1],b=d[i*4+2];if(d[i*4+3]===0||(r===128&&gg===0&&b===0)){h[i]=NaN;continue}let v=r*65536+gg*256+b;if(v>=8388608)v-=16777216;h[i]=v*.01}
-   return {w:c.width,h}}).catch(()=>null);
+   for(let i=0;i<n;i++)h[i]=d[i*4+3]===0?NaN:rgbToH(d[i*4],d[i*4+1],d[i*4+2]);
+   return despike({w:c.width,h})});
+ const p=fetch(url).then(r=>r.ok?r.blob():null).then(async blob=>{if(!blob)return null;
+   if(/\.png(\?|$)/.test(url)){try{const t=await decodePNG(await blob.arrayBuffer());if(t)return t}catch(e){}}
+   return viaCanvas(blob)}).catch(()=>null);
  demCache.set(k,p);if(demCache.size>300)demCache.delete(demCache.keys().next().value);return p};
 const demMultiCache=new Map();
 const demMulti=(src,s,x,y)=>{const k=src.url+s+'/'+x+'/'+y;if(demMultiCache.has(k))return demMultiCache.get(k);
