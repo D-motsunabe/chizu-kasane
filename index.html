@@ -847,10 +847,10 @@ const showErr=tr=>{if(errLayers[tr.id]){map.removeLayer(errLayers[tr.id]);delete
 const showTrack=tr=>{if(recLayers[tr.id])map.removeLayer(recLayers[tr.id]);if(tr.hide||tr.pts.length<2)return;
  recLayers[tr.id]=L.polyline(tr.pts.map(p=>[p[0],p[1]]),{color:TCOL,weight:4,opacity:.85,interactive:false}).addTo(map)};
 const renderTracks=()=>{$('tracks').innerHTML=S.tracks.map(tr=>{const st=trackStats(tr.pts);return `<li data-id="${tr.id}"><input type="checkbox" data-a="show" ${tr.hide?'':'checked'} aria-label="${esc(tr.name)}を地図に出す"><span class="tn" title="${esc(tr.name)}">${esc(tr.name)}（${(st.d/1000).toFixed(1)} km）</span><button type="button" data-a="go">見る</button><button type="button" data-a="gpx">GPX</button><button type="button" data-a="err" title="線の点ごとに、横の誤差の範囲を円で出す">${tr.showErr?'誤差を消す':'誤差'}</button><button type="button" data-a="json" title="一回ごとの位置・誤差・標高・速さ・向き・衛星をJSONで書き出す">データ</button><button type="button" data-a="del" aria-label="${esc(tr.name)}を消す">×</button></li>`}).join('')};
-const APPV='0.7.0';
+const APPV='0.7.1';
 const fileBase=tr=>tr.name.replace(/[^0-9A-Za-z一-龥ぁ-んァ-ン _.-]/g,'_');
 /* アプリ（WebView）ではリンクからのダウンロードが動かないので、端末の「ダウンロード」のフォルダに書く */
-const saveText=async(name,mime,text)=>{if(GNSS){try{const r=await GNSS.saveFile({name,mime,text});msg(`保存した：${r.path}`)}catch(e){msg('保存できなかった')}return}
+const saveText=async(name,mime,text)=>{if(GNSS){try{const r=await GNSS.saveFile({name,mime,text,share:true});msg(`保存した：${r.path}（送り先を選ぶ画面も出す）`)}catch(e){msg('保存できなかった：'+(e&&e.message||e))}return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 const exportTicks=async tr=>{const ticks=(await getTicks(tr.id)).sort((a,b)=>a.t-b.t).map(({tr:_,...t})=>t),st=trackStats(tr.pts);
  const out={app:'図を重ねる',app_version:APPV,platform:NATIVE?'Android アプリ':'ブラウザ',user_agent:navigator.userAgent,exported:new Date().toISOString(),name:tr.name,start:new Date(tr.t0).toISOString(),end:tr.pts.length?new Date(tr.pts[tr.pts.length-1][2]).toISOString():null,
@@ -1155,7 +1155,7 @@ const makeZip=files=>{const enc=new TextEncoder(),parts=[],cen=[];let off=0;
  return new Blob([...parts,...cen,e],{type:'application/zip'})};
 const scanJSON=sc=>JSON.stringify({app:'図を重ねる',app_version:APPV,platform:NATIVE?'Android アプリ':'ブラウザ',name:sc.name,start:new Date(sc.t0).toISOString(),place:{lat:sc.lat,lon:sc.lon,acc:sc.acc},
  fields:{camera:'背面カメラの方位（度）',tilt:'カメラの上下の傾き（度、下向きがマイナス）',side:'対象のどちら側から撮ったか（対象から見た撮った人の方位、度）',ring:'low=低い段、high=高い段、top=真上',sector:'その段の何番目の向きか（北から時計回り）'},shots:sc.shots},null,1);
-const exportScan=async(sc,auto)=>{if(!sc)return;if(GNSS){try{await GNSS.saveFile({name:'撮り方.json',mime:'application/json',text:scanJSON(sc),folder:sc.folder});if(!auto)msg(`保存した：ダウンロード/図を重ねる/${sc.folder}`)}catch(e){msg('保存できなかった')}return}
+const exportScan=async(sc,auto)=>{if(!sc)return;if(GNSS){try{await GNSS.saveFile({name:'撮り方.json',mime:'application/json',text:scanJSON(sc),folder:sc.folder,share:!auto});if(!auto)msg(`保存した：ダウンロード/図を重ねる/${sc.folder}`)}catch(e){msg('保存できなかった')}return}
  msg('ZIP にまとめている');const files=[];for(const sh of sc.shots){const b=await getImg('scan:'+sc.id+':'+sh.n);if(b)files.push({name:`${sc.folder}/${sh.file}`,data:new Uint8Array(await b.arrayBuffer())})}
  files.push({name:`${sc.folder}/撮り方.json`,data:new TextEncoder().encode(scanJSON(sc))});
  const a=document.createElement('a');a.href=URL.createObjectURL(makeZip(files));a.download=sc.folder+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg(`書き出した：写真 ${files.length-1} 枚`)};

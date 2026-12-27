@@ -216,6 +216,23 @@ public class GnssPlugin extends Plugin {
                     if (c != null && c.moveToFirst()) shown = c.getString(0);
                 }
                 where = "ダウンロード/" + sub + "/" + shown;
+                /* 共有の画面を出す（Google ドライブや LINE などへそのまま送れる） */
+                if (Boolean.TRUE.equals(call.getBoolean("share", false))) {
+                    final Uri su = u;
+                    final String sm = mime, st = shown;
+                    getActivity().runOnUiThread(() -> {
+                        try {
+                            android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                            it.setType(sm);
+                            it.putExtra(android.content.Intent.EXTRA_STREAM, su);
+                            it.putExtra(android.content.Intent.EXTRA_SUBJECT, st);
+                            it.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            android.content.Intent ch = android.content.Intent.createChooser(it, st);
+                            ch.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            getActivity().startActivity(ch);
+                        } catch (Exception ex) { }
+                    });
+                }
             } else {
                 File d0 = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
                 if (d0 == null) throw new Exception("保存先がない");
