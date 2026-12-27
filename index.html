@@ -156,6 +156,28 @@ aside .btn{min-height:38px}
 #scan .sc-bot button.sc-close{font:700 15px "M PLUS 2",sans-serif;color:#fff;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.5);border-radius:10px;padding:10px 14px;cursor:pointer}
 #scan .sc-count{min-width:70px;text-align:center;font-weight:800}
 #scan .sc-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+#setup{position:fixed;z-index:4500;background:#fff;color:#1b2436;box-shadow:0 6px 28px rgba(0,0,0,.35);padding:12px 14px 14px;font:500 14px/1.5 "M PLUS 2",sans-serif;overflow-y:auto;
+ right:12px;top:58px;width:360px;max-height:calc(100vh - 80px);border-radius:14px}
+@media (max-width:760px){#setup{left:0;right:0;top:auto;bottom:0;width:auto;max-height:52vh;border-radius:16px 16px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}}
+#setup .su-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;margin-bottom:4px}
+#setup .su-head button{border:0;background:none;font-size:22px;cursor:pointer;color:#556}
+#setup .su-tabs{display:flex;gap:4px;margin:8px 0}
+#setup .su-tabs button{flex:1;padding:8px 4px;border:1px solid var(--main);background:#fff;color:var(--main);border-radius:8px;font:700 13px "M PLUS 2",sans-serif;cursor:pointer}
+#setup .su-tabs button.on{background:var(--main);color:#fff}
+#setup .su-row{display:flex;gap:6px}
+#setup input[type=search],#setup select{flex:1;width:100%;font:inherit;padding:8px 10px;border:1px solid #b9c4d8;border-radius:8px;box-sizing:border-box}
+#setup .su-row button{font:700 14px "M PLUS 2",sans-serif;padding:8px 14px;border-radius:8px;border:0;background:var(--main);color:#fff;cursor:pointer}
+#su-res{list-style:none;margin:6px 0;padding:0;max-height:180px;overflow-y:auto}
+#su-res li{padding:7px 8px;border-bottom:1px solid #e3e8f2;cursor:pointer}
+#su-res li:hover{background:#f1f5fc}
+#su-res li small{color:#667;margin-left:6px}
+#setup .su-sel{margin:8px 0 4px;font-size:13px}
+#setup .su-sel span{color:#667;margin-left:6px;font-size:12px}
+#setup .su-fine{display:flex;gap:6px;align-items:center;font-size:13px;margin:4px 0}
+#setup .su-btns{display:flex;gap:8px;margin-top:6px}
+#setup .su-btns .btn{flex:1}
+#su-info{font-size:13px;color:#334;margin-top:6px}
+.meshlbl{font:700 11px "M PLUS 2",sans-serif;color:#2b4a9b;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
 #tracks{list-style:none;margin:0 0 8px;padding:0 4px 0 0;max-height:200px;overflow-y:auto}
 #tracks:empty{display:none}
 #tracks li{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;padding:6px 8px;margin:0 0 4px;background:#fff;border-radius:8px;border:1px solid #d6deec;font-size:13px}
@@ -211,6 +233,7 @@ aside input[type=checkbox]{width:18px;height:18px;flex:none;margin:0 2px 0 0;acc
 <button class="btn go" id="offgo" type="button" hidden>保存する</button>
 <div class="bar" hidden><i></i></div>
 <button class="btn ghost" id="offclear" type="button">保存した地図を消す</button>
+<button class="btn ghost" id="setupopen" type="button">山や地形図の区画を選んで入れる</button>
 </details>
 <details class="sub" data-k="turl"><summary>タイルの URL を足す</summary>
 <input type="text" id="turl" placeholder="https://…/{z}/{x}/{y}.png">
@@ -273,6 +296,16 @@ aside input[type=checkbox]{width:18px;height:18px;flex:none;margin:0 2px 0 0;acc
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<div id="setup" hidden><div class="su-head"><b>どこの地図を入れますか</b><button type="button" id="su-x" aria-label="閉じる">×</button></div>
+<p class="hint">電波のない山でも見られるように、よく行く山のまわりの地図を端末に入れておく。2万5千分1地形図の区画（およそ 9 × 11 km）ごとに選ぶ。</p>
+<div class="su-tabs"><button type="button" data-m="mt" class="on">山の名前で</button><button type="button" data-m="sheet">地形図の区画で</button><button type="button" data-m="pref">都道府県から</button></div>
+<div class="su-pane" data-m="mt"><div class="su-row"><input id="su-q" type="search" placeholder="例：大文字山" enterkeyhint="search"><button type="button" id="su-go">探す</button></div><ul id="su-res"></ul></div>
+<div class="su-pane" data-m="sheet" hidden><p class="hint">地図に出る四角が地形図の区画。押すと選べて、もう一度押すと外れる。四角は寄ると出る。</p></div>
+<div class="su-pane" data-m="pref" hidden><select id="su-pref"><option value="">都道府県を選ぶ</option></select><p class="hint">選ぶとその県に飛ぶので、地図の四角を押して区画を選ぶ。</p></div>
+<div class="su-sel">選んだ区画 <b id="su-n">0</b> 枚<span id="su-codes"></span></div>
+<label class="su-fine"><input type="checkbox" id="su-fine">いちばん細かいところまで入れる（重くなる）</label>
+<div class="su-btns"><button type="button" id="su-skip" class="btn ghost">あとで</button><button type="button" id="su-dl" class="btn go">入れる</button></div>
+<div id="su-info"></div><div class="bar" hidden><i></i></div></div>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -342,13 +375,20 @@ const despike=t=>{const w=t.w,H=t.h,n=H.length/w,out=Float32Array.from(H),nb=[];
   if(nb.length<5)continue;nb.sort((p,q)=>p-q);const m=nb[nb.length>>1];if(Math.abs(v-m)>150)out[y*w+x]=m}
  return {w,h:out}};
 window.__dem={decodePNG,despike,rgbToH};/* 確かめ用 */
+/* 保存した地図（Cache API）を先に見る。ブラウザではサービスワーカーがやるが、アプリの中では動かないことがあるので自分でも見る */
+const NOSW=()=>!(navigator.serviceWorker&&navigator.serviceWorker.controller);
+const cachedFetch=async u=>{if(NOSW()&&'caches' in window){try{const r=await caches.match(u);if(r)return r}catch(e){}}return fetch(u)};
+const cachedSrc=async u=>{if(NOSW()&&'caches' in window){try{const r=await caches.match(u);if(r)return URL.createObjectURL(await r.blob())}catch(e){}}return u};
+const setImg=(im,u)=>{im.addEventListener('load',()=>{if(im.src.startsWith('blob:'))URL.revokeObjectURL(im.src)},{once:true});if(NOSW())cachedSrc(u).then(x=>{im.src=x});else im.src=u};
+const CachedTL=L.TileLayer.extend({createTile(coords,done){const t=document.createElement('img');L.DomEvent.on(t,'load',L.Util.bind(this._tileOnLoad,this,done,t));L.DomEvent.on(t,'error',L.Util.bind(this._tileOnError,this,done,t));
+ if(this.options.crossOrigin||this.options.crossOrigin==='')t.crossOrigin=this.options.crossOrigin===true?'':this.options.crossOrigin;t.alt='';t.setAttribute('role','presentation');setImg(t,this.getTileUrl(coords));return t}});
 const demTile=(src,s,x,y)=>{if(src.urls)return demMulti(src,s,x,y);const k=src.url+s+'/'+x+'/'+y;if(demCache.has(k))return demCache.get(k);
  const url=src.url.replace('{z}',s).replace('{x}',x).replace('{y}',y);
  const viaCanvas=blob=>createImageBitmap(blob,{colorSpaceConversion:'none',premultiplyAlpha:'none'}).then(bm=>{const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;
    const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bm,0,0);const d=g.getImageData(0,0,c.width,c.height).data,n=c.width*c.height,h=new Float32Array(n);
    for(let i=0;i<n;i++)h[i]=d[i*4+3]===0?NaN:rgbToH(d[i*4],d[i*4+1],d[i*4+2]);
    return despike({w:c.width,h})});
- const p=fetch(url).then(r=>r.ok?r.blob():null).then(async blob=>{if(!blob)return null;
+ const p=cachedFetch(url).then(r=>r.ok?r.blob():null).then(async blob=>{if(!blob)return null;
    if(/\.png(\?|$)/.test(url)){try{const t=await decodePNG(await blob.arrayBuffer());if(t)return t}catch(e){}}
    return viaCanvas(blob)}).catch(()=>null);
  demCache.set(k,p);if(demCache.size>300)demCache.delete(demCache.keys().next().value);return p};
@@ -434,7 +474,7 @@ const MultiTile=L.GridLayer.extend({
  createTile(c,done){const cv=document.createElement('canvas');cv.width=cv.height=256;const ctx=cv.getContext('2d');
   const o=this.options,s=Math.min(c.z,o.max),f=2**(c.z-s),x=Math.floor(c.x/f),y=Math.floor(c.y/f),w=256/f,sx=(c.x-x*f)*w,sy=(c.y-y*f)*w;
   ctx.imageSmoothingEnabled=f<4;
-  Promise.all(o.urls.map(u=>new Promise(r=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>r(im);im.onerror=()=>r(null);im.src=u.replace('{z}',s).replace('{x}',x).replace('{y}',y)})))
+  Promise.all(o.urls.map(u=>new Promise(r=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>r(im);im.onerror=()=>r(null);setImg(im,u.replace('{z}',s).replace('{x}',x).replace('{y}',y))})))
    .then(ims=>{ims.slice().reverse().forEach(im=>{if(im)ctx.drawImage(im,sx,sy,w,w,0,0,256,256)});done(null,cv)});
   return cv}
 });
@@ -481,7 +521,7 @@ const syncTiles=()=>{
  const n=S.layers.length;
  for(const id in TL)if(!S.layers.find(s=>s.id===id)){map.removeLayer(TL[id]);delete TL[id]}
  S.layers.forEach((s,i)=>{const d=info(s);let l=TL[s.id];
-  if(s.on){if(!l)l=TL[s.id]=d.kind==='dem'?new RedRelief({maxZoom:20,attribution:d.att,src:DEMSRC[d.src]}):d.kind==='ctr'?new Contour({maxZoom:20,attribution:d.att,src:DEMSRC[d.src]}):d.url.includes('|')?new MultiTile({maxZoom:20,attribution:d.att,urls:d.url.split('|'),max:d.max}):L.tileLayer(d.url,{maxNativeZoom:d.max,maxZoom:20,attribution:d.att,crossOrigin:true});if(!map.hasLayer(l))l.addTo(map);l.setOpacity(s.op);l.setZIndex(n-i)}
+  if(s.on){if(!l)l=TL[s.id]=d.kind==='dem'?new RedRelief({maxZoom:20,attribution:d.att,src:DEMSRC[d.src]}):d.kind==='ctr'?new Contour({maxZoom:20,attribution:d.att,src:DEMSRC[d.src]}):d.url.includes('|')?new MultiTile({maxZoom:20,attribution:d.att,urls:d.url.split('|'),max:d.max}):new CachedTL(d.url,{maxNativeZoom:d.max,maxZoom:20,attribution:d.att,crossOrigin:true});if(!map.hasLayer(l))l.addTo(map);l.setOpacity(s.op);l.setZIndex(n-i)}
   else if(l&&map.hasLayer(l))map.removeLayer(l)});
  save()};
 const renderLayers=()=>{const n=S.layers.length;
@@ -784,7 +824,7 @@ const showErr=tr=>{if(errLayers[tr.id]){map.removeLayer(errLayers[tr.id]);delete
 const showTrack=tr=>{if(recLayers[tr.id])map.removeLayer(recLayers[tr.id]);if(tr.hide||tr.pts.length<2)return;
  recLayers[tr.id]=L.polyline(tr.pts.map(p=>[p[0],p[1]]),{color:TCOL,weight:4,opacity:.85,interactive:false}).addTo(map)};
 const renderTracks=()=>{$('tracks').innerHTML=S.tracks.map(tr=>{const st=trackStats(tr.pts);return `<li data-id="${tr.id}"><input type="checkbox" data-a="show" ${tr.hide?'':'checked'} aria-label="${esc(tr.name)}を地図に出す"><span class="tn" title="${esc(tr.name)}">${esc(tr.name)}（${(st.d/1000).toFixed(1)} km）</span><button type="button" data-a="go">見る</button><button type="button" data-a="gpx">GPX</button><button type="button" data-a="err" title="線の点ごとに、横の誤差の範囲を円で出す">${tr.showErr?'誤差を消す':'誤差'}</button><button type="button" data-a="json" title="一回ごとの位置・誤差・標高・速さ・向き・衛星をJSONで書き出す">データ</button><button type="button" data-a="del" aria-label="${esc(tr.name)}を消す">×</button></li>`}).join('')};
-const APPV='0.4.0';
+const APPV='0.5.0';
 const fileBase=tr=>tr.name.replace(/[^0-9A-Za-z一-龥ぁ-んァ-ン _.-]/g,'_');
 /* アプリ（WebView）ではリンクからのダウンロードが動かないので、端末の「ダウンロード」のフォルダに書く */
 const saveText=async(name,mime,text)=>{if(GNSS){try{const r=await GNSS.saveFile({name,mime,text});msg(`保存した：${r.path}`)}catch(e){msg('保存できなかった')}return}
@@ -1022,11 +1062,11 @@ const tilesFor=(b,z,size)=>{const n=2**z*256/size,f=v=>Math.max(0,Math.min(n-1,v
  const x0=f(Math.floor((b.getWest()+180)/360*n)),x1=f(Math.floor((b.getEast()+180)/360*n));
  const ty=lat=>{const l=lat*Math.PI/180;return f(Math.floor((1-Math.log(Math.tan(l)+1/Math.cos(l))/Math.PI)/2*n))};
  const out=[];for(let x=x0;x<=x1;x++)for(let y=ty(b.getNorth());y<=ty(b.getSouth());y++)out.push([x,y]);return out};
-const offList=()=>{const b=map.getBounds(),z0=Math.max(12,Math.round(map.getZoom())),urls=new Set();
+const offList=(b=map.getBounds(),z0=Math.max(12,Math.round(map.getZoom())),zmax=99,urls=new Set())=>{
  S.layers.filter(s=>s.on).forEach(s=>{const d=info(s);if(d.src==='q1m'||(d.url||'').includes('qchizu.jp'))return;/* Q地図は一括で保存しない */
   if(d.src){const src=DEMSRC[d.src],lz=Math.log2(src.size/256),us=src.urls||[src.url];
-   for(let z=z0;z<=src.max+lz;z++){const s2=Math.min(src.max,z-lz);tilesFor(b,s2,src.size).forEach(([x,y])=>us.forEach(u=>urls.add(u.replace('{z}',s2).replace('{x}',x).replace('{y}',y))))}}
-  else{const us=d.url.split('|');for(let z=z0;z<=(d.max||18);z++)tilesFor(b,z,256).forEach(([x,y])=>us.forEach(u=>urls.add(u.replace('{z}',z).replace('{x}',x).replace('{y}',y))))}});
+   for(let z=z0;z<=Math.min(src.max+lz,zmax);z++){const s2=Math.min(src.max,z-lz);tilesFor(b,s2,src.size).forEach(([x,y])=>us.forEach(u=>urls.add(u.replace('{z}',s2).replace('{x}',x).replace('{y}',y))))}}
+  else{const us=d.url.split('|');for(let z=z0;z<=Math.min(d.max||18,zmax);z++)tilesFor(b,z,256).forEach(([x,y])=>us.forEach(u=>urls.add(u.replace('{z}',z).replace('{x}',x).replace('{y}',y))))}});
  return [...urls]};
 let offUrls=[];
 $('offcount').addEventListener('click',()=>{if(!('caches' in window)){$('offinfo').textContent='この開き方では保存できない。https://d-motsunabe.github.io/chizu-kasane/ で開くと使える';return}
@@ -1034,13 +1074,60 @@ $('offcount').addEventListener('click',()=>{if(!('caches' in window)){$('offinfo
  if(!n){$('offinfo').textContent='保存できる地図に印が付いていない';$('offgo').hidden=true;return}
  if(n>6000){$('offinfo').textContent=`${n} 枚になって多すぎる。もう少し寄るか、印を付ける地図を減らしてほしい（6000 枚まで）`;$('offgo').hidden=true;return}
  $('offinfo').textContent=`${n} 枚、およそ ${Math.max(1,Math.round(n*0.025))} MB。保存してよければ下を押す`;$('offgo').hidden=false});
-$('offgo').addEventListener('click',async()=>{const c=await caches.open(TCACHE),bar=$('offbox').querySelector('.bar'),fill=bar.querySelector('i');
- $('offgo').hidden=true;bar.hidden=false;let done=0,fail=0,i=0;const n=offUrls.length;
- const work=async()=>{while(i<n){const u=offUrls[i++];try{if(!(await c.match(u))){const r=await fetch(u,{mode:'cors'});if(r.ok)await c.put(u,r);else if(r.status!==404)fail++}}catch(e){fail++}
-  done++;if(done%10===0||done===n){fill.style.width=(done/n*100)+'%';$('offinfo').textContent=`保存している：${done} / ${n}`}}};
+const saveTiles=async(urls,info,bar)=>{const c=await caches.open(TCACHE),fill=bar.querySelector('i');bar.hidden=false;let done=0,fail=0,i=0;const n=urls.length;
+ const work=async()=>{while(i<n){const u=urls[i++];try{if(!(await c.match(u))){const r=await fetch(u,{mode:'cors'});if(r.ok)await c.put(u,r);else if(r.status!==404)fail++}}catch(e){fail++}
+  done++;if(done%10===0||done===n){fill.style.width=(done/n*100)+'%';info.textContent=`保存している：${done} / ${n}`}}};
  await Promise.all([work(),work(),work(),work()]);
- $('offinfo').textContent=fail?`保存した。${fail} 枚は取れなかった（電波を確かめてもう一度押すと、足りない分だけ取る）`:'保存した。この範囲は電波がなくても見られる';setTimeout(()=>{bar.hidden=true},1500)});
+ info.textContent=fail?`保存した。${fail} 枚は取れなかった（電波を確かめてもう一度押すと、足りない分だけ取る）`:'保存した。この範囲は電波がなくても見られる';setTimeout(()=>{bar.hidden=true},1500);return fail};
+$('offgo').addEventListener('click',async()=>{$('offgo').hidden=true;await saveTiles(offUrls,$('offinfo'),$('offbox').querySelector('.bar'))});
 $('offclear').addEventListener('click',async()=>{if(!('caches' in window))return;if(!confirm('保存した地図を全部消す？'))return;await caches.delete(TCACHE);$('offinfo').textContent='保存した地図を消した'});
+
+/* 最初に開いたとき「どこの地図を入れますか」。2万5千分1地形図の区画（2次メッシュ。緯度 5 分 × 経度 7 分 30 秒）ごとに選んで端末に入れる。
+   山の名前は国土地理院の地名検索で探す（地理院地図の中の仕組みなので、使えなくなることもある） */
+const PREFS=['北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県','茨城県','栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県','新潟県','富山県','石川県','福井県','山梨県','長野県','岐阜県','静岡県','愛知県','三重県','滋賀県','京都府','大阪府','兵庫県','奈良県','和歌山県','鳥取県','島根県','岡山県','広島県','山口県','徳島県','香川県','愛媛県','高知県','福岡県','佐賀県','長崎県','熊本県','大分県','宮崎県','鹿児島県','沖縄県'];
+const meshOf=(lat,lon)=>{const p=Math.floor(lat*1.5),u=Math.floor(lon)-100,q=Math.floor((lat*1.5-p)*8),v=Math.floor((lon-Math.floor(lon))*8);return `${p}${u}${q}${v}`};
+const meshBox=code=>{const p=+code.slice(0,2),u=+code.slice(2,4),q=+code[4],v=+code[5],s=(p+q/8)/1.5,w=u+100+v/8;return L.latLngBounds([s,w],[s+1/12,w+1/8])};
+const setupSel=new Set(S.setupSel||[]);let setupOn=false,setupMk=null;const meshLayer=L.layerGroup();
+const drawMesh=()=>{meshLayer.clearLayers();if(!setupOn)return;const z=map.getZoom();
+ setupSel.forEach(c=>L.rectangle(meshBox(c),{color:'#ff6a00',weight:2,fillColor:'#ff6a00',fillOpacity:.18,interactive:false}).addTo(meshLayer));
+ if(z<9){$('su-info').textContent=setupSel.size?'':'地図を寄せると、区画の四角が出る';return}
+ const b=map.getBounds(),la0=Math.floor(b.getSouth()*12)/12,lo0=Math.floor(b.getWest()*8)/8;let n=0;
+ for(let la=la0;la<b.getNorth();la+=1/12)for(let lo=lo0;lo<b.getEast();lo+=1/8){if(++n>500)return;const c=meshOf(la+1/24,lo+1/16),on=setupSel.has(c);
+  const r=L.rectangle(meshBox(c),{color:on?'#ff6a00':'#2b4a9b',weight:on?2:1,opacity:.8,fillColor:'#ff6a00',fillOpacity:on?.18:.02}).addTo(meshLayer);
+  r.on('click',e=>{L.DomEvent.stop(e);setupSel.has(c)?setupSel.delete(c):setupSel.add(c);setupCount();drawMesh()});
+  if(z>=11)L.marker(meshBox(c).getCenter(),{icon:L.divIcon({className:'meshlbl',html:c,iconSize:[60,14],iconAnchor:[30,7]}),interactive:false}).addTo(meshLayer)}};
+map.on('moveend zoomend',()=>{if(setupOn)drawMesh()});
+const setupUrls=()=>{const urls=new Set(),fine=$('su-fine').checked;setupSel.forEach(c=>offList(meshBox(c),10,fine?18:16,urls));return [...urls]};
+const setupCount=()=>{$('su-n').textContent=setupSel.size;$('su-codes').textContent=[...setupSel].slice(0,6).join('・')+(setupSel.size>6?' …':'');
+ const n=setupSel.size?setupUrls().length:0;$('su-info').textContent=n?`地図の画像 ${n} 枚、およそ ${Math.max(1,Math.round(n*0.025))} MB`:'';S.setupSel=[...setupSel];save()};
+const openSetup=()=>{setupOn=true;$('setup').hidden=false;meshLayer.addTo(map);setupCount();drawMesh();if(typeof setMenu==='function')setMenu(false)};
+const closeSetup=()=>{setupOn=false;$('setup').hidden=true;map.removeLayer(meshLayer);if(setupMk){map.removeLayer(setupMk);setupMk=null}S.setupSeen=true;save()};
+$('setupopen').addEventListener('click',openSetup);$('su-x').addEventListener('click',closeSetup);$('su-skip').addEventListener('click',closeSetup);
+$('setup').querySelectorAll('.su-tabs button').forEach(b=>b.addEventListener('click',()=>{const m=b.dataset.m;$('setup').querySelectorAll('.su-tabs button').forEach(x=>x.classList.toggle('on',x===b));
+ $('setup').querySelectorAll('.su-pane').forEach(p=>p.hidden=p.dataset.m!==m);if(m==='sheet'&&map.getZoom()<10)map.setZoom(10)}));
+PREFS.forEach((n,i)=>{const o=document.createElement('option');o.value=n;o.textContent=n;$('su-pref').appendChild(o)});
+/* 市区町村の名前は、地理院地図の一覧（muni.js）から引く */
+let muniP=null;const loadMuni=()=>muniP||(muniP=new Promise(res=>{window.GSI=window.GSI||{};const sc=document.createElement('script');sc.src='https://maps.gsi.go.jp/js/muni.js';sc.onload=()=>res(window.GSI.MUNI_ARRAY||{});sc.onerror=()=>res({});document.head.appendChild(sc)}));
+const muniName=(M,code)=>{const v=M[code]||M[String(+code)];if(!v)return PREFS[+String(code).slice(0,2)-1]||'';const a=v.split(',');return (a[1]||'')+(a[3]||'').replace(/\u3000/g,'')};
+const gsiSearch=async q=>{const r=await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q='+encodeURIComponent(q));if(!r.ok)throw 0;return await r.json()};
+$('su-pref').addEventListener('change',async e=>{const v=e.target.value;if(!v)return;$('su-info').textContent='探している';
+ try{const res=await gsiSearch(v),hit=res.find(x=>x.properties.title===v)||res[0];if(hit){map.setView([hit.geometry.coordinates[1],hit.geometry.coordinates[0]],9);$('su-info').textContent='寄せて、地図の四角を押して選ぶ'}}catch(err){$('su-info').textContent='探せなかった（電波を確かめる）'}});
+const runSearch=async()=>{const q=$('su-q').value.trim();if(!q)return;$('su-res').innerHTML='<li>探している…</li>';
+ try{const res=(await gsiSearch(q)).slice(0,30);
+  if(!res.length){$('su-res').innerHTML='<li>見つからなかった。別の書き方（ひらがな、「山」を付けない など）で探す</li>';return}
+  const M=await loadMuni();
+  $('su-res').innerHTML=res.map((x,i)=>`<li data-i="${i}">${esc(x.properties.title)}<small>${esc(muniName(M,x.properties.addressCode||''))}</small></li>`).join('');
+  $('su-res').querySelectorAll('li').forEach(li=>li.addEventListener('click',()=>{const x=res[+li.dataset.i],lat=x.geometry.coordinates[1],lon=x.geometry.coordinates[0],c=meshOf(lat,lon);
+   setupSel.add(c);setupCount();map.setView([lat,lon],12);if(setupMk)map.removeLayer(setupMk);setupMk=L.marker([lat,lon]).addTo(map).bindTooltip(x.properties.title,{permanent:true,direction:'top',offset:[-15,-12]});drawMesh();
+   $('su-info').textContent+=`　「${x.properties.title}」の区画 ${c} を選んだ。まわりの四角も押して足せる`}))}
+ catch(e){$('su-res').innerHTML='<li>探せなかった。電波を確かめる（この検索は国土地理院の地名検索を使っている）</li>'}};
+$('su-go').addEventListener('click',runSearch);$('su-q').addEventListener('keydown',e=>{if(e.key==='Enter')runSearch()});
+$('su-fine').addEventListener('change',setupCount);
+$('su-dl').addEventListener('click',async()=>{if(!setupSel.size){$('su-info').textContent='先に区画を選ぶ';return}if(!('caches' in window)){$('su-info').textContent='この開き方では保存できない';return}
+ const urls=setupUrls();if(urls.length>40000&&!confirm(`${urls.length} 枚あって時間がかかる。入れる？`))return;
+ $('su-dl').disabled=true;const fail=await saveTiles(urls,$('su-info'),$('setup').querySelector('.bar'));$('su-dl').disabled=false;
+ if(!fail){S.setupSeen=true;save();msg(`区画 ${setupSel.size} 枚ぶんの地図を端末に入れた`)}});
+if(!S.setupSeen)setTimeout(openSetup,600);
 
 /* 起動 */
 renderLayers();syncTiles();changed();
