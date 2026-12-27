@@ -114,6 +114,20 @@ aside .btn{min-height:38px}
 #recbar span{white-space:nowrap}
 #recbar[hidden]{display:none}
 #recbar b{font-size:16px;color:#d33}
+#photos{list-style:none;margin:0 0 8px;padding:0 4px 0 0;max-height:260px;overflow-y:auto;overscroll-behavior:contain}
+#photos:empty{display:none}
+#photos li{display:flex;align-items:center;gap:8px;padding:4px 6px;margin:0 0 4px;background:#fff;border-radius:8px;border:1px solid #d6deec;font-size:12px}
+#photos li img{width:40px;height:40px;object-fit:cover;border-radius:6px;flex:none;background:#e6ebf3}
+#photos li .pt{flex:1;min-width:0;line-height:1.35;overflow:hidden}
+#photos li .pt small{color:#667;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#photos li.nopos .pt small{color:#b4532a}
+#photos li button{background:none;border:0;font:700 12px/1 "M PLUS 2",sans-serif;color:var(--main);cursor:pointer;padding:4px}
+.phmk{width:38px;height:38px;border-radius:8px;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.55);background:#ccd center/cover no-repeat}
+.phpop{font:500 13px/1.45 "M PLUS 2",sans-serif;min-width:180px}
+.phpop img{display:block;max-width:240px;max-height:240px;border-radius:6px;cursor:zoom-in;margin-bottom:6px}
+.phpop small{color:#667}
+#phview{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:5000;display:flex;align-items:center;justify-content:center;cursor:zoom-out}
+#phview img{max-width:96vw;max-height:94vh}
 #tracks{list-style:none;margin:0 0 8px;padding:0 4px 0 0;max-height:200px;overflow-y:auto}
 #tracks:empty{display:none}
 #tracks li{display:flex;align-items:center;gap:6px;padding:6px 8px;margin:0 0 4px;background:#fff;border-radius:8px;border:1px solid #d6deec;font-size:13px}
@@ -186,6 +200,13 @@ aside input[type=checkbox]{width:18px;height:18px;flex:none;margin:0 2px 0 0;acc
 <details class="sec" data-k="rec" open><summary>記録</summary>
 <p class="hint" id="rechint">地図の左上の「記録」で、歩いた道を線で残す。画面を消すと記録が止まるので、記録中は画面を点けたままにする（Android のアプリなら画面を消しても続く）。</p>
 <ul id="tracks"></ul>
+</details>
+
+<details class="sec" data-k="photo" open><summary>写真</summary>
+<p class="hint">山で撮った写真を読み込むと、撮った場所に写真のピンが立つ。写真に位置が残っていなければ、撮った時刻と「記録」の線を突き合わせて場所を決める。ピンは引っぱって動かせる。</p>
+<label class="btn ghost">写真を読み込む<input type="file" id="photofile" accept="image/*" multiple hidden></label>
+<label class="row pinall"><input type="checkbox" id="photoall">写真を地図に出す</label>
+<ul id="photos"></ul>
 </details>
 
 <details class="sec" data-k="fig" open><summary>図</summary>
@@ -727,7 +748,7 @@ const recLayers={};
 const showTrack=tr=>{if(recLayers[tr.id])map.removeLayer(recLayers[tr.id]);if(tr.hide||tr.pts.length<2)return;
  recLayers[tr.id]=L.polyline(tr.pts.map(p=>[p[0],p[1]]),{color:TCOL,weight:4,opacity:.85,interactive:false}).addTo(map)};
 const renderTracks=()=>{$('tracks').innerHTML=S.tracks.map(tr=>{const st=trackStats(tr.pts);return `<li data-id="${tr.id}"><input type="checkbox" data-a="show" ${tr.hide?'':'checked'} aria-label="${esc(tr.name)}を地図に出す"><span class="tn" title="${esc(tr.name)}">${esc(tr.name)}（${(st.d/1000).toFixed(1)} km）</span><button type="button" data-a="go">見る</button><button type="button" data-a="gpx">GPX</button><button type="button" data-a="json" title="一回ごとの位置・誤差・標高・速さ・向き・衛星をJSONで書き出す">データ</button><button type="button" data-a="del" aria-label="${esc(tr.name)}を消す">×</button></li>`}).join('')};
-const APPV='0.2.1';
+const APPV='0.3.0';
 const fileBase=tr=>tr.name.replace(/[^0-9A-Za-z一-龥ぁ-んァ-ン _.-]/g,'_');
 /* アプリ（WebView）ではリンクからのダウンロードが動かないので、端末の「ダウンロード」のフォルダに書く */
 const saveText=async(name,mime,text)=>{if(GNSS){try{const r=await GNSS.saveFile({name,mime,text});msg(`保存した：${r.path}`)}catch(e){msg('保存できなかった')}return}
@@ -737,6 +758,7 @@ const exportTicks=async tr=>{const ticks=(await getTicks(tr.id)).sort((a,b)=>a.t
   distance_m:Math.round(st.d),climb_m:Math.round(st.up),descent_m:Math.round(st.dn),
   fields:{t:'時刻（ミリ秒）',acc:'水平の誤差の目安（m）',alt:'GPSの高さ（m、楕円体高のことがある）',altAcc:'高さの誤差（m）',speed:'速さ（m/秒）',course:'GPSの進む向き（度）',heading:'端末の向き（真北から時計回りの度）',headingAcc:'方位センサーの確かさ（0〜3、3がいちばん良い）',sats:'衛星（used=位置に使った数、total=見えている数、used_by=種類ごと、cn0=電波の強さの平均 dB-Hz）',elev:'地図の標高（m）',elevSrc:'標高の出どころ',line:'線に使ったか',skip:'線に使わなかったわけ'},
   points:tr.pts.map(p=>({time:new Date(p[2]).toISOString(),lat:p[0],lon:p[1],acc:p[3],elev:p[4]})),
+  photos:(S.photos||[]).filter(p=>tr.pts.length&&p.t>=tr.pts[0][2]-300000&&p.t<=tr.pts[tr.pts.length-1][2]+300000).map(p=>({time:new Date(p.t).toISOString(),file:p.name,lat:p.lat,lon:p.lon,place_from:phHow(p),elev:p.elev??null})),
   ticks,note:ticks.length?undefined:'この記録は、一回ごとの値を残すようにする前に取ったので、線の点だけが入っている'};
  await saveText(fileBase(tr)+'.json','application/json',JSON.stringify(out,null,1));if(!GNSS)msg(`書き出した：一回ごとの値 ${ticks.length} 件`)};
 $('tracks').addEventListener('click',e=>{const li=e.target.closest('li[data-id]'),a=e.target.dataset.a;if(!li||!a)return;const tr=S.tracks.find(x=>x.id===li.dataset.id);if(!tr)return;
@@ -781,6 +803,77 @@ const RecCtl=L.Control.extend({options:{position:'topleft'},onAdd(){const b=L.Do
  b.addEventListener('click',()=>{if(rec){if(confirm('記録を終える？'))stopRec(b)}else startRec(b)});this.btn=b;return b}});
 const recCtl=new RecCtl().addTo(map);
 S.tracks.forEach(showTrack);renderTracks();
+/* 写真。山で撮った写真を、撮った場所にピンとして立てる。
+   場所は、写真の位置情報（EXIF の GPS）があればそれを使い、なければ撮った時刻を「記録」の線と突き合わせて決める
+   （Android は写真をほかのアプリに渡すとき、位置情報を消すことが多い）。写真は小さくして端末の中（IndexedDB）に置く */
+if(!S.photos)S.photos=[];
+const exifRead=async file=>{const out={};try{const v=new DataView(await file.slice(0,262144).arrayBuffer());
+ if(v.getUint16(0)!==0xFFD8)return out;let o=2;
+ while(o+10<v.byteLength){const mk=v.getUint16(o),len=v.getUint16(o+2);
+  if(mk===0xFFE1&&v.getUint32(o+4)===0x45786966){parseTiff(v,o+10,out);break}
+  if((mk&0xFF00)!==0xFF00||mk===0xFFDA)break;o+=2+len}}catch(e){}return out};
+const parseTiff=(v,t,out)=>{const le=v.getUint16(t)===0x4949,u16=p=>v.getUint16(p,le),u32=p=>v.getUint32(p,le);
+ const rat=p=>{const d=u32(p+4);return d?u32(p)/d:0};
+ const str=(p,n)=>{let r='';for(let i=0;i<n;i++){const c=v.getUint8(p+i);if(!c)break;r+=String.fromCharCode(c)}return r};
+ const ifd=(p,fn)=>{const n=u16(t+p);for(let i=0;i<n;i++){const e=t+p+2+i*12;fn(u16(e),u32(e+4),e+8)}};
+ let exifP=null,gpsP=null;
+ ifd(u32(t+4),(tag,c,vo)=>{if(tag===0x8769)exifP=u32(vo);if(tag===0x8825)gpsP=u32(vo);if(tag===0x0132)out.dt0=str(t+u32(vo),c)});
+ if(exifP!=null)ifd(exifP,(tag,c,vo)=>{if(tag===0x9003)out.dt=str(t+u32(vo),c);if(tag===0x9011)out.off=str(c>4?t+u32(vo):vo,c)});
+ if(!out.dt&&out.dt0)out.dt=out.dt0;
+ if(gpsP!=null){const g={};ifd(gpsP,(tag,c,vo)=>{const p=t+u32(vo);
+  if(tag===1)g.latRef=str(vo,1);if(tag===3)g.lonRef=str(vo,1);
+  if(tag===2)g.lat=rat(p)+rat(p+8)/60+rat(p+16)/3600;if(tag===4)g.lon=rat(p)+rat(p+8)/60+rat(p+16)/3600;if(tag===6)g.alt=rat(p)});
+  if(g.lat&&g.lon){out.lat=g.latRef==='S'?-g.lat:g.lat;out.lon=g.lonRef==='W'?-g.lon:g.lon;if(g.alt)out.alt=g.alt}}};
+const exifTime=(dt,off)=>{const m=/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(dt||'');if(!m)return null;
+ if(off&&/^[+-]\d\d:\d\d$/.test(off))return Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${off}`);
+ return new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime()};
+/* 撮った時刻に、記録の線のどこにいたか（前後の点のあいだを時刻の割合でうめる） */
+const posAtTime=t=>{for(const tr of [...(rec?[rec]:[]),...S.tracks]){const P=tr.pts;if(!P.length)continue;
+ if(t<P[0][2]-300000||t>P[P.length-1][2]+300000)continue;
+ const i=P.findIndex(p=>p[2]>=t);
+ if(i<0){const z=P[P.length-1];return {lat:z[0],lon:z[1],gap:t-z[2]}}
+ if(i===0)return {lat:P[0][0],lon:P[0][1],gap:P[0][2]-t};
+ const a=P[i-1],b=P[i],f=(t-a[2])/((b[2]-a[2])||1);return {lat:a[0]+(b[0]-a[0])*f,lon:a[1]+(b[1]-a[1])*f,gap:Math.min(t-a[2],b[2]-t)}}return null};
+const shrink=async(file,max)=>{const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});const k=Math.min(1,max/Math.max(bmp.width,bmp.height));
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);try{bmp.close()}catch(e){}
+ return await new Promise(r=>c.toBlob(r,'image/jpeg',.82))};
+const phURL={};const phUrl=async(kind,id)=>{const k=kind+':'+id;if(phURL[k])return phURL[k];const b=await getImg(k);if(!b)return '';return phURL[k]=typeof b==='string'?b:URL.createObjectURL(b)};
+const phWhen=t=>new Date(t).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+const phHow=p=>p.how==='gps'?'写真の位置情報':p.how==='track'?`記録の線から${p.gap>120000?`（近い点まで ${Math.round(p.gap/60000)} 分）`:''}`:p.how==='hand'?'手で置いた':'場所が分からない';
+const phLayer=L.layerGroup().addTo(map);const PHM={};let placingPhoto=null;
+const phView=url=>{const d=document.createElement('div');d.id='phview';d.innerHTML=`<img src="${url}" alt="">`;d.addEventListener('click',()=>d.remove());document.body.appendChild(d)};
+const drawPhotos=()=>{phLayer.clearLayers();for(const k in PHM)delete PHM[k];if(S.photosOff)return;
+ S.photos.forEach(p=>{if(p.lat==null||p.hide)return;
+  const m=L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:'<div class="phmk"></div>',iconSize:[38,38],iconAnchor:[19,19],popupAnchor:[0,-18]}),draggable:true,zIndexOffset:600}).addTo(phLayer);PHM[p.id]=m;
+  phUrl('thumb',p.id).then(u=>{const el=m.getElement()?.querySelector('.phmk');if(el&&u)el.style.backgroundImage=`url("${u}")`});
+  m.on('dragend',()=>{const ll=m.getLatLng();p.lat=ll.lat;p.lon=ll.lng;p.how='hand';delete p.gap;save();renderPhotos()});
+  m.bindPopup(()=>{const box=document.createElement('div');box.className='phpop';
+   box.innerHTML=`<img alt=""><b>${esc(phWhen(p.t))}</b>${p.elev!=null?`　標高 ${p.elev} m`:''}<br><small>${esc(p.name)}・場所：${esc(phHow(p))}</small>`;
+   phUrl('photo',p.id).then(u=>{const im=box.querySelector('img');im.src=u;im.addEventListener('click',()=>phView(u))});return box},{maxWidth:260})})};
+const renderPhotos=()=>{$('photoall').checked=!S.photosOff;
+ $('photos').innerHTML=S.photos.map(p=>`<li data-id="${p.id}" class="${p.lat==null?'nopos':''}"><img alt=""><span class="pt">${esc(phWhen(p.t))}<small>${esc(phHow(p))}</small></span>${p.lat==null?'<button type="button" data-a="place">置く</button>':'<button type="button" data-a="go">見る</button>'}<button type="button" data-a="del" aria-label="この写真を消す">×</button></li>`).join('');
+ $('photos').querySelectorAll('li').forEach(li=>phUrl('thumb',li.dataset.id).then(u=>{if(u)li.querySelector('img').src=u}))};
+$('photos').addEventListener('click',e=>{const li=e.target.closest('li[data-id]'),a=e.target.dataset.a;if(!li||!a)return;const p=S.photos.find(x=>x.id===li.dataset.id);if(!p)return;
+ if(a==='go'){if(S.photosOff){S.photosOff=false;drawPhotos();renderPhotos();save()}map.setView([p.lat,p.lon],Math.max(map.getZoom(),17));setTimeout(()=>PHM[p.id]?.openPopup(),300);if(typeof setMenu==='function'&&innerWidth<760)setMenu(false)}
+ else if(a==='place'){placingPhoto=p;$('wrap').classList.add('placing');msg('地図の、写真を撮ったところを押す');if(typeof setMenu==='function'&&innerWidth<760)setMenu(false)}
+ else if(a==='del'){if(!confirm('この写真を消す？（端末の中の元の写真は消えない）'))return;delImg('photo:'+p.id);delImg('thumb:'+p.id);S.photos=S.photos.filter(x=>x!==p);drawPhotos();renderPhotos();save()}});
+map.on('click',e=>{if(!placingPhoto)return;const p=placingPhoto;placingPhoto=null;$('wrap').classList.remove('placing');p.lat=e.latlng.lat;p.lon=e.latlng.lng;p.how='hand';
+ elevAt(p.lat,p.lon).then(r=>{if(r){p.elev=Math.round(r.v);save()}}).catch(()=>{});save();drawPhotos();renderPhotos();msg('写真を置いた')});
+$('photoall').addEventListener('change',e=>{S.photosOff=!e.target.checked;drawPhotos();save()});
+$('photofile').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
+ let n=0,ok=0,byGps=0,byTrack=0,none=0,bad=0;const added=[];
+ for(const f of files){msg(`写真を読み込んでいる（${++n} / ${files.length}）`);
+  let big,thumb;try{big=await shrink(f,1600);thumb=await shrink(f,160)}catch(err){bad++;continue}
+  const ex=await exifRead(f),t=exifTime(ex.dt,ex.off)??f.lastModified;
+  const ph={id:'ph'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:f.name,t,timeFrom:ex.dt?'写真':'ファイルの日付',lat:null,lon:null,how:'none'};
+  if(ex.lat!=null){ph.lat=ex.lat;ph.lon=ex.lon;ph.how='gps';if(ex.alt)ph.gpsAlt=Math.round(ex.alt);byGps++}
+  else{const q=posAtTime(t);if(q){ph.lat=q.lat;ph.lon=q.lon;ph.how='track';ph.gap=q.gap;byTrack++}else none++}
+  await putImg('photo:'+ph.id,big);await putImg('thumb:'+ph.id,thumb);S.photos.push(ph);added.push(ph);ok++;
+  if(ph.lat!=null)try{const r=await elevAt(ph.lat,ph.lon);if(r)ph.elev=Math.round(r.v)}catch(err){}}
+ S.photos.sort((a,b)=>a.t-b.t);save();drawPhotos();renderPhotos();
+ const pl=added.filter(p=>p.lat!=null);if(pl.length)map.fitBounds(L.latLngBounds(pl.map(p=>[p.lat,p.lon])).pad(.2),{maxZoom:17});
+ msg(`写真 ${ok} 枚：位置情報から ${byGps}、記録の線から ${byTrack}、場所が分からない ${none}${bad?`、読めなかった ${bad}（HEIC など）`:''}`)});
+drawPhotos();renderPhotos();
 /* 記録の途中でページが閉じたら、次に開いたときに続きから記録する */
 if(S.rec&&S.rec.pts){const r0=S.rec;startRec(recCtl.btn);rec.id=r0.id;rec.name=r0.name;rec.t0=r0.t0;rec.pts=r0.pts;S.rec=rec;recLine.setLatLngs(rec.pts.map(p=>[p[0],p[1]]));
  if(rec.pts.length)recStart=L.circleMarker([rec.pts[0][0],rec.pts[0][1]],{radius:7,color:'#fff',weight:3,fillColor:TCOL,fillOpacity:1,interactive:false}).addTo(map);msg('前の記録の続きから記録している')}
