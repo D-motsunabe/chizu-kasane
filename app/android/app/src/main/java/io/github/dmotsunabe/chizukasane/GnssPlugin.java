@@ -157,8 +157,14 @@ public class GnssPlugin extends Plugin {
                 }
                 double mag = (Math.toDegrees(o[0]) + 360) % 360;
                 double h = (mag + decl + 360) % 360;
+                /* カメラ（背面）の向き：端末の -Z を世界の座標（東・北・上）に直す。画面の回し方に左右されない */
+                double ce = -rm[2], cn = -rm[5], cu = -rm[8];
+                double camAz = (Math.toDegrees(Math.atan2(ce, cn)) + decl + 360) % 360;
+                double camEl = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, cu))));
                 JSObject j = new JSObject();
                 j.put("heading", Math.round(h * 10) / 10.0);
+                j.put("camAz", Math.round(camAz * 10) / 10.0);
+                j.put("camEl", Math.round(camEl * 10) / 10.0);
                 j.put("magnetic", Math.round(mag * 10) / 10.0);
                 j.put("declination", Math.round(decl * 10) / 10.0);
                 j.put("accuracy", compassAcc);
@@ -192,14 +198,16 @@ public class GnssPlugin extends Plugin {
     @PluginMethod
     public void saveFile(PluginCall call) {
         String name = call.getString("name", "data.txt"), mime = call.getString("mime", "text/plain"), text = call.getString("text", "");
-        byte[] b = text.getBytes(StandardCharsets.UTF_8);
+        String b64 = call.getString("base64"), folder = call.getString("folder");
+        byte[] b = b64 != null ? android.util.Base64.decode(b64, android.util.Base64.DEFAULT) : text.getBytes(StandardCharsets.UTF_8);
+        String sub = "図を重ねる" + (folder != null && !folder.isEmpty() ? "/" + folder.replaceAll("[\\\\/:*?\"<>|]", "_") : "");
         try {
             String where;
             if (Build.VERSION.SDK_INT >= 29) {
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
                 v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/図を重ねる");
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + sub);
                 Uri u = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                 if (u == null) throw new Exception("保存先を作れない");
                 try (OutputStream os = getContext().getContentResolver().openOutputStream(u)) { os.write(b); }
@@ -207,10 +215,11 @@ public class GnssPlugin extends Plugin {
                 try (Cursor c = getContext().getContentResolver().query(u, new String[]{ MediaStore.MediaColumns.DISPLAY_NAME }, null, null, null)) {
                     if (c != null && c.moveToFirst()) shown = c.getString(0);
                 }
-                where = "ダウンロード/図を重ねる/" + shown;
+                where = "ダウンロード/" + sub + "/" + shown;
             } else {
-                File d = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                if (d == null) throw new Exception("保存先がない");
+                File d0 = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (d0 == null) throw new Exception("保存先がない");
+                File d = new File(d0, sub);
                 d.mkdirs();
                 File f = new File(d, name);
                 try (FileOutputStream os = new FileOutputStream(f)) { os.write(b); }

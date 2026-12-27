@@ -131,6 +131,31 @@ aside .btn{min-height:38px}
 .phpop small{color:#667}
 #phview{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:5000;display:flex;align-items:center;justify-content:center;cursor:zoom-out}
 #phview img{max-width:96vw;max-height:94vh}
+#scans{list-style:none;margin:6px 0 8px;padding:0}
+#scans:empty{display:none}
+#scans li{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;padding:6px 8px;margin:0 0 4px;background:#fff;border-radius:8px;border:1px solid #d6deec;font-size:13px}
+#scans li .tn{flex:1 1 calc(100% - 10px);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#scans li button{white-space:nowrap;background:none;border:0;font:700 12px/1 "M PLUS 2",sans-serif;color:var(--main);cursor:pointer;padding:4px}
+#scans li button[data-a="del"]{margin-left:auto}
+.scmk{font:800 11px/1 "M PLUS 2",sans-serif;color:#fff;background:#6b3fd1;border:2px solid #fff;border-radius:7px;padding:5px 5px;box-shadow:0 1px 4px rgba(0,0,0,.5);white-space:nowrap;text-align:center}
+#scan{position:fixed;inset:0;z-index:6000;background:#000;color:#fff;font:500 14px/1.45 "M PLUS 2",sans-serif;overflow:hidden;touch-action:none}
+#scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#scan .sc-frame{position:absolute;left:15%;right:15%;top:24%;bottom:300px;border:2px dashed rgba(255,255,255,.65);border-radius:12px;pointer-events:none}
+#scan .sc-frame span{position:absolute;left:0;right:0;top:-24px;text-align:center;font-size:12px;color:rgba(255,255,255,.85);text-shadow:0 1px 2px #000}
+#scan .sc-top{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 12px;background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0))}
+#scan .sc-msg{display:block;font-size:20px;font-weight:800}
+#scan .sc-sub{display:block;font-size:13px;opacity:.85}
+#scan .sc-ring{position:absolute;right:10px;bottom:118px;width:150px;height:150px;background:rgba(0,0,0,.45);border-radius:50%}
+#scan .sc-tilt{position:absolute;left:12px;bottom:118px;width:34px;height:150px;background:rgba(0,0,0,.45);border-radius:17px}
+#scan .sc-tilt i{position:absolute;left:4px;right:4px;height:4px;border-radius:2px}
+#scan .sc-tilt .aim{background:rgba(70,220,120,.45);height:auto}
+#scan .sc-tilt .now{background:#fff;height:6px}
+#scan .sc-bot{position:absolute;left:0;right:0;bottom:0;height:110px;padding-bottom:env(safe-area-inset-bottom);display:flex;align-items:center;justify-content:space-around;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.75))}
+#scan .sc-shot{width:74px;height:74px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.25);cursor:pointer}
+#scan .sc-shot:active{background:#fff}
+#scan .sc-bot button.sc-close{font:700 15px "M PLUS 2",sans-serif;color:#fff;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.5);border-radius:10px;padding:10px 14px;cursor:pointer}
+#scan .sc-count{min-width:70px;text-align:center;font-weight:800}
+#scan .sc-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
 #tracks{list-style:none;margin:0 0 8px;padding:0 4px 0 0;max-height:200px;overflow-y:auto}
 #tracks:empty{display:none}
 #tracks li{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;padding:6px 8px;margin:0 0 4px;background:#fff;border-radius:8px;border:1px solid #d6deec;font-size:13px}
@@ -211,6 +236,9 @@ aside input[type=checkbox]{width:18px;height:18px;flex:none;margin:0 2px 0 0;acc
 <label class="btn ghost">写真を読み込む<input type="file" id="photofile" accept="image/*" multiple hidden></label>
 <label class="row pinall"><input type="checkbox" id="photoall">写真を地図に出す</label>
 <ul id="photos"></ul>
+<p class="hint">立体（3D）にしたい物は「立体用に撮る」で。まわりを一周しながら撮ると、足りない向きと高さを案内する。</p>
+<button class="btn ghost" id="scanbtn" type="button">立体用に撮る</button>
+<ul id="scans"></ul>
 </details>
 
 <details class="sec" data-k="fig" open><summary>図</summary>
@@ -704,8 +732,8 @@ const BG=NATIVE?Capacitor.registerPlugin('BackgroundGeolocation'):null,GNSS=NATI
 let gnss=null;const gnssUsers=new Set();
 if(GNSS)GNSS.addListener('status',s=>{gnss=s;if(typeof drawRecBar==='function')drawRecBar()});
 /* アプリでは、方位は端末のセンサーから直接取る（WebView の deviceorientation は届かないことがある）。値は真北から時計回り、偏角を足してある */
-let compassH=null,placeT=0;const compassUsers=new Set();
-if(GNSS)GNSS.addListener('heading',d=>{compassH=d;if((orientOn||compassUsers.has('rec'))&&d.heading!=null)setHeading(d.heading)});
+let compassH=null,placeT=0,camOri=null;const compassUsers=new Set();
+if(GNSS)GNSS.addListener('heading',d=>{compassH=d;if(d.camAz!=null)camOri={az:d.camAz,el:d.camEl};if((orientOn||compassUsers.has('rec'))&&d.heading!=null)setHeading(d.heading)});
 const compassOn=who=>{if(!GNSS)return;compassUsers.add(who);const c=locMk?.getLatLng();GNSS.startCompass(c?{lat:c.lat,lon:c.lng}:{}).catch(()=>{})};
 const compassOff=who=>{if(!GNSS)return;compassUsers.delete(who);if(!compassUsers.size){GNSS.stopCompass().catch(()=>{});compassH=null}};
 const tellPlace=(lat,lng)=>{if(GNSS&&Date.now()-placeT>120000){placeT=Date.now();GNSS.setPlace({lat,lon:lng}).catch(()=>{})}};
@@ -756,7 +784,7 @@ const showErr=tr=>{if(errLayers[tr.id]){map.removeLayer(errLayers[tr.id]);delete
 const showTrack=tr=>{if(recLayers[tr.id])map.removeLayer(recLayers[tr.id]);if(tr.hide||tr.pts.length<2)return;
  recLayers[tr.id]=L.polyline(tr.pts.map(p=>[p[0],p[1]]),{color:TCOL,weight:4,opacity:.85,interactive:false}).addTo(map)};
 const renderTracks=()=>{$('tracks').innerHTML=S.tracks.map(tr=>{const st=trackStats(tr.pts);return `<li data-id="${tr.id}"><input type="checkbox" data-a="show" ${tr.hide?'':'checked'} aria-label="${esc(tr.name)}を地図に出す"><span class="tn" title="${esc(tr.name)}">${esc(tr.name)}（${(st.d/1000).toFixed(1)} km）</span><button type="button" data-a="go">見る</button><button type="button" data-a="gpx">GPX</button><button type="button" data-a="err" title="線の点ごとに、横の誤差の範囲を円で出す">${tr.showErr?'誤差を消す':'誤差'}</button><button type="button" data-a="json" title="一回ごとの位置・誤差・標高・速さ・向き・衛星をJSONで書き出す">データ</button><button type="button" data-a="del" aria-label="${esc(tr.name)}を消す">×</button></li>`}).join('')};
-const APPV='0.3.1';
+const APPV='0.4.0';
 const fileBase=tr=>tr.name.replace(/[^0-9A-Za-z一-龥ぁ-んァ-ン _.-]/g,'_');
 /* アプリ（WebView）ではリンクからのダウンロードが動かないので、端末の「ダウンロード」のフォルダに書く */
 const saveText=async(name,mime,text)=>{if(GNSS){try{const r=await GNSS.saveFile({name,mime,text});msg(`保存した：${r.path}`)}catch(e){msg('保存できなかった')}return}
@@ -764,7 +792,7 @@ const saveText=async(name,mime,text)=>{if(GNSS){try{const r=await GNSS.saveFile(
 const exportTicks=async tr=>{const ticks=(await getTicks(tr.id)).sort((a,b)=>a.t-b.t).map(({tr:_,...t})=>t),st=trackStats(tr.pts);
  const out={app:'図を重ねる',app_version:APPV,platform:NATIVE?'Android アプリ':'ブラウザ',user_agent:navigator.userAgent,exported:new Date().toISOString(),name:tr.name,start:new Date(tr.t0).toISOString(),end:tr.pts.length?new Date(tr.pts[tr.pts.length-1][2]).toISOString():null,
   distance_m:Math.round(st.d),climb_m:Math.round(st.up),descent_m:Math.round(st.dn),
-  fields:{t:'時刻（ミリ秒）',acc:'水平の誤差の目安（m）',alt:'GPSの高さ（m、楕円体高のことがある）',altAcc:'高さの誤差の目安（m）',err3d:'空間の誤差の目安（m）。横と高さの誤差を合わせた球の半径。端末が出す目安で、測った値ではない',speed:'速さ（m/秒）',course:'GPSの進む向き（度）',heading:'端末の向き（真北から時計回りの度）',headingAcc:'方位センサーの確かさ（0〜3、3がいちばん良い）',sats:'衛星（used=位置に使った数、total=見えている数、used_by=種類ごと、cn0=電波の強さの平均 dB-Hz）',elev:'地図の標高（m）',elevSrc:'標高の出どころ',line:'線に使ったか',skip:'線に使わなかったわけ'},
+  fields:{t:'時刻（ミリ秒）',acc:'水平の誤差の目安（m）',alt:'GPSの高さ（m、楕円体高のことがある）',altAcc:'高さの誤差の目安（m）',err3d:'空間の誤差の目安（m）。横と高さの誤差を合わせた球の半径。端末が出す目安で、測った値ではない',speed:'速さ（m/秒）',course:'GPSの進む向き（度）',heading:'端末の向き（真北から時計回りの度）',camera:'背面カメラが向いている方位（度）',cameraTilt:'背面カメラの上下の傾き（度、下向きがマイナス）',headingAcc:'方位センサーの確かさ（0〜3、3がいちばん良い）',sats:'衛星（used=位置に使った数、total=見えている数、used_by=種類ごと、cn0=電波の強さの平均 dB-Hz）',elev:'地図の標高（m）',elevSrc:'標高の出どころ',line:'線に使ったか',skip:'線に使わなかったわけ'},
   points:tr.pts.map(p=>({time:new Date(p[2]).toISOString(),lat:p[0],lon:p[1],acc:p[3],elev:p[4]})),
   photos:(S.photos||[]).filter(p=>tr.pts.length&&p.t>=tr.pts[0][2]-300000&&p.t<=tr.pts[tr.pts.length-1][2]+300000).map(p=>({time:new Date(p.t).toISOString(),file:p.name,lat:p.lat,lon:p.lon,place_from:phHow(p),elev:p.elev??null,direction:p.dir??null,direction_from:p.dir==null?null:p.dirFrom==='写真'?'写真の情報':'撮った時刻のスマホの向き（記録）'})),
   ticks,note:ticks.length?undefined:'この記録は、一回ごとの値を残すようにする前に取ったので、線の点だけが入っている'};
@@ -787,7 +815,7 @@ const startRec=btn=>{if(!navigator.geolocation){msg('この端末では現在地
   if(locWatch===null)placeMe([lat,lng],acc);tellPlace(lat,lng);
   const num=v=>v==null||isNaN(v)?null:Math.round(v*100)/100;
   const tk={tr:rec.id,t:time,time:new Date(time).toISOString(),lat:Math.round(lat*1e7)/1e7,lon:Math.round(lng*1e7)/1e7,acc:num(acc),alt:num(x.alt),altAcc:num(x.altAcc),err3d:x.altAcc>0?num(Math.hypot(acc,x.altAcc)):null,speed:num(x.speed),course:num(x.bearing),
-   heading:compassH?compassH.heading:(orientOn?num(heading):null),headingAcc:compassH?compassH.accuracy:null,
+   heading:compassH?compassH.heading:(orientOn?num(heading):null),headingAcc:compassH?compassH.accuracy:null,camera:compassH?compassH.camAz??null:null,cameraTilt:compassH?compassH.camEl??null:null,
    sats:gnss?{used:gnss.used,total:gnss.total,used_by:gnss.usedByConstellation,seen_by:gnss.byConstellation,cn0:gnss.avgCn0}:null,elev:null,line:false,skip:null};
   const logTick=async()=>{try{const r=await elevAt(lat,lng);if(r){tk.elev=Math.round(r.v*10)/10;tk.elevSrc=r.key}}catch(e){}addTick(tk)};
   if(acc>60){tk.skip='誤差が60 mより大きい';logTick();drawRecBar();return}const pt=[lat,lng,time,Math.round(acc),null];
@@ -847,7 +875,7 @@ const posAtTime=t=>{const tr=trackAt(t);if(!tr)return null;const P=tr.pts;
  const a=P[i-1],b=P[i],f=(t-a[2])/((b[2]-a[2])||1);return {lat:a[0]+(b[0]-a[0])*f,lon:a[1]+(b[1]-a[1])*f,gap:Math.min(t-a[2],b[2]-t)}};
 /* 撮った時刻に、スマホがどっちを向いていたか（記録の一回ごとの値から、いちばん近い時刻のもの。前後20秒まで） */
 const tickCache={};const headingAtTime=async t=>{const tr=trackAt(t);if(!tr)return null;const T=tickCache[tr.id]||(tickCache[tr.id]=await getTicks(tr.id));
- let best=null;for(const k of T){if(k.heading==null)continue;const d=Math.abs(k.t-t);if(d<=20000&&(!best||d<best.d))best={d,h:k.heading}}return best?{dir:Math.round(best.h),dt:best.d}:null};
+ let best=null;for(const k of T){const h=k.camera??k.heading;if(h==null)continue;const d=Math.abs(k.t-t);if(d<=20000&&(!best||d<best.d))best={d,h}}return best?{dir:Math.round(best.h),dt:best.d}:null};
 const dirName=d=>['北','北東','東','南東','南','南西','西','北西'][Math.round(((d%360)+360)%360/45)%8];
 const shrink=async(file,max)=>{const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});const k=Math.min(1,max/Math.max(bmp.width,bmp.height));
  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);try{bmp.close()}catch(e){}
@@ -891,6 +919,97 @@ $('photofile').addEventListener('change',async e=>{const files=[...e.target.file
  const pl=added.filter(p=>p.lat!=null);if(pl.length)map.fitBounds(L.latLngBounds(pl.map(p=>[p.lat,p.lon])).pad(.2),{maxZoom:17});
  msg(`写真 ${ok} 枚：位置情報から ${byGps}、記録の線から ${byTrack}、場所が分からない ${none}${bad?`、読めなかった ${bad}（HEIC など）`:''}`)});
 drawPhotos();renderPhotos();
+/* 立体の撮影（フォトグラメトリ用）。対象のまわりを一周しながら撮るとき、どの向き・どの高さから撮ったかを数えて、足りないところを案内する。
+   対象は GPS の誤差（数 m）より小さいので、位置は使わず、背面カメラの方位と傾きだけで「対象のどちら側から撮ったか」を決める */
+if(!S.scans)S.scans=[];
+const RINGS=[{k:'low',name:'低い段',n:24,lo:-38,hi:15,aim:-20},{k:'high',name:'高い段',n:12,lo:-68,hi:-38,aim:-50},{k:'top',name:'真上',n:4,lo:-91,hi:-68,aim:-80}];
+const ringOf=el=>RINGS.find(r=>el>r.lo&&el<=r.hi)||null;
+const camFromEuler=(a,b,g)=>{const r=Math.PI/180;a*=r;b*=r;g*=r;const sa=Math.sin(a),ca=Math.cos(a),sb=Math.sin(b),cb=Math.cos(b),sg=Math.sin(g),cg=Math.cos(g);
+ const x=-(sg*ca+sb*cg*sa),y=-(sg*sa-sb*cg*ca),z=-(cb*cg);return {az:(Math.atan2(x,y)*180/Math.PI+360)%360,el:Math.asin(Math.max(-1,Math.min(1,z)))*180/Math.PI}};
+const onCamOrient=e=>{if(GNSS)return;if(typeof e.webkitCompassHeading==='number'||!(e.absolute&&e.alpha!=null))return;camOri=camFromEuler(e.alpha,e.beta,e.gamma)};
+let scan=null,scanStream=null,scanCap=null,scanTick=null;
+const sectorOf=(r,pos)=>Math.floor(((pos%360)+360)%360/(360/r.n));
+const scanTarget=pos=>{for(const r of RINGS){const done=scan.done[r.k];if(done.size>=r.n)continue;let best=null;
+  for(let i=0;i<r.n;i++){if(done.has(i))continue;const c=(i+.5)*360/r.n;let d=((c-pos+540)%360)-180;if(!best||Math.abs(d)<Math.abs(best.d))best={i,d,c}}return {r,...best}}return null};
+const b64=blob=>new Promise(res=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(',')[1]);f.readAsDataURL(blob)});
+const drawScan=()=>{if(!scan)return;const el=$('scan'),o=camOri,pos=o?(o.az+180)%360:null,tg=pos!=null?scanTarget(pos):null;
+ const tot=RINGS.reduce((s,r)=>s+r.n,0),got=RINGS.reduce((s,r)=>s+scan.done[r.k].size,0);
+ let m,sub;
+ if(!o){m='向きが取れない';sub='このままでも撮れるが、足りない角度の案内は出ない'}
+ else if(!tg){m='全部の向きから撮れた';sub='足りなければ、もう一周してもいい。「終える」で残す'}
+ else{const cur=ringOf(o.el),rd=Math.abs(tg.d)<=360/tg.r.n/2;
+  if(cur!==tg.r)m=o.el>tg.r.hi?`カメラをもっと下へ向ける（${tg.r.name}）`:`カメラをもっと上へ向ける（${tg.r.name}）`;
+  else if(rd)m=scan.done[tg.r.k].has(sectorOf(tg.r,pos))?'ここは撮った。次へ':'ここで撮る';
+  else m=`${tg.d>0?'左':'右'}へ回る（あと ${Math.round(Math.abs(tg.d))}°）`;
+  sub=`${tg.r.name}：${scan.done[tg.r.k].size} / ${tg.r.n}　全体：${got} / ${tot}　同じ距離のまま、対象を枠に入れて撮る`}
+ el.querySelector('.sc-msg').textContent=m;el.querySelector('.sc-sub').textContent=sub;el.querySelector('.sc-count').textContent=`${scan.shots.length} 枚`;
+ /* 輪：北が上。外が低い段、内が高い段、まん中が真上 */
+ const arc=(r0,r1,a0,a1)=>{const p=(r,a)=>[(r*Math.sin(a*Math.PI/180)).toFixed(1),(-r*Math.cos(a*Math.PI/180)).toFixed(1)],[x0,y0]=p(r1,a0),[x1,y1]=p(r1,a1),[x2,y2]=p(r0,a1),[x3,y3]=p(r0,a0);
+  return `M${x0},${y0}A${r1},${r1} 0 0 1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 0 0 ${x3},${y3}Z`};
+ let svg='';[[RINGS[0],70,96],[RINGS[1],42,67]].forEach(([r,r0,r1])=>{for(let i=0;i<r.n;i++){const a0=i*360/r.n+.8,a1=(i+1)*360/r.n-.8,on=scan.done[r.k].has(i),t=tg&&tg.r===r&&tg.i===i;
+  svg+=`<path d="${arc(r0,r1,a0,a1)}" fill="${on?'#3ddc84':'rgba(255,255,255,.14)'}" stroke="${t?'#ffb020':'none'}" stroke-width="3"/>`}});
+ svg+=`<circle r="36" fill="${scan.done.top.size?'#3ddc84':'rgba(255,255,255,.14)'}" opacity="${.35+.65*scan.done.top.size/4}"/><text y="5" text-anchor="middle" font-size="13" fill="#fff" font-weight="700">真上 ${scan.done.top.size}/4</text>`;
+ if(pos!=null){const a=pos*Math.PI/180;svg+=`<circle cx="${(104*Math.sin(a)).toFixed(1)}" cy="${(-104*Math.cos(a)).toFixed(1)}" r="7" fill="#fff" stroke="#000" stroke-width="2"/>`}
+ svg+='<text y="-100" text-anchor="middle" font-size="11" fill="#fff" opacity=".8">北</text>';
+ el.querySelector('.sc-ring').innerHTML=svg;
+ /* 傾き：上が水平（+15°）、下が真下（-90°） */
+ const y=v=>(15-Math.max(-90,Math.min(15,v)))/105*150,ar=tg?tg.r:RINGS[0];
+ const aim=el.querySelector('.sc-tilt .aim');aim.style.top=y(ar.hi)+'px';aim.style.height=(y(ar.lo)-y(ar.hi))+'px';
+ const now=el.querySelector('.sc-tilt .now');now.style.display=o?'':'none';if(o)now.style.top=(y(o.el)-3)+'px'};
+const scanShot=async()=>{if(!scan)return;const o=camOri?{...camOri}:null,t=Date.now();let blob=null;
+ if(scanCap&&scanCap.takePhoto)try{blob=await scanCap.takePhoto()}catch(e){}
+ if(!blob){const v=$('scan').querySelector('video');if(!v.videoWidth){msg('カメラがまだ映っていない');return}const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.92))}
+ const f=$('scan').querySelector('.sc-flash');f.style.transition='none';f.style.opacity=.8;requestAnimationFrame(()=>{f.style.transition='opacity .25s';f.style.opacity=0});if(navigator.vibrate)navigator.vibrate(25);
+ const n=scan.shots.length+1,name=`${String(n).padStart(3,'0')}.jpg`,shot={n,file:name,time:new Date(t).toISOString(),camera:o?Math.round(o.az*10)/10:null,tilt:o?Math.round(o.el*10)/10:null,side:o?Math.round((o.az+180)%360):null,ring:null,sector:null,size:blob.size};
+ if(o){const r=ringOf(o.el);if(r){shot.ring=r.k;shot.sector=sectorOf(r,(o.az+180)%360);scan.done[r.k].add(shot.sector)}}
+ scan.shots.push(shot);drawScan();
+ if(GNSS){try{await GNSS.saveFile({name,mime:'image/jpeg',base64:await b64(blob),folder:scan.folder})}catch(e){msg('写真を保存できなかった')}}else await putImg('scan:'+scan.id+':'+n,blob);
+ saveScans()};
+const saveScans=()=>{if(scan){const i=S.scans.findIndex(x=>x.id===scan.id),rec0={id:scan.id,name:scan.name,folder:scan.folder,t0:scan.t0,lat:scan.lat,lon:scan.lon,acc:scan.acc,shots:scan.shots};if(i<0)S.scans.unshift(rec0);else S.scans[i]=rec0}save();renderScans();drawScanPins()};
+const openScan=async()=>{if(!navigator.mediaDevices?.getUserMedia){msg('この端末ではカメラを使えない');return}
+ const d=new Date(),name=`${d.getMonth()+1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')} の立体用`;
+ scan={id:'s'+Date.now().toString(36),name,folder:`立体 ${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}-${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`,t0:Date.now(),lat:null,lon:null,acc:null,shots:[],done:{low:new Set(),high:new Set(),top:new Set()}};
+ const el=document.createElement('div');el.id='scan';
+ el.innerHTML=`<video playsinline muted autoplay></video><div class="sc-frame"><span>対象をこの枠に、いつも同じくらいの大きさで入れる</span></div><div class="sc-top"><b class="sc-msg">カメラを用意している</b><span class="sc-sub"></span></div><svg class="sc-ring" viewBox="-110 -110 220 220"></svg><div class="sc-tilt"><i class="aim"></i><i class="now"></i></div><div class="sc-bot"><button type="button" class="sc-close">終える</button><button type="button" class="sc-shot" aria-label="撮る"></button><span class="sc-count">0 枚</span></div><div class="sc-flash"></div>`;
+ document.body.appendChild(el);
+ el.querySelector('.sc-close').addEventListener('click',closeScan);el.querySelector('.sc-shot').addEventListener('click',scanShot);
+ try{scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:4096},height:{ideal:3072}},audio:false});
+  const v=el.querySelector('video');v.srcObject=scanStream;await v.play().catch(()=>{});
+  try{if('ImageCapture' in window)scanCap=new ImageCapture(scanStream.getVideoTracks()[0])}catch(e){scanCap=null}}
+ catch(e){el.querySelector('.sc-msg').textContent='カメラを使うのが許されていない';el.querySelector('.sc-sub').textContent='設定でカメラを許してから、もう一度開く';return}
+ if(GNSS)compassOn('scan');else{window.addEventListener('deviceorientationabsolute',onCamOrient);try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().catch(()=>{})}catch(e){}}
+ navigator.geolocation?.getCurrentPosition(p=>{if(!scan)return;scan.lat=p.coords.latitude;scan.lon=p.coords.longitude;scan.acc=Math.round(p.coords.accuracy)},()=>{},{enableHighAccuracy:true,timeout:20000,maximumAge:10000});
+ if(locMk&&scan.lat==null){const c=locMk.getLatLng();scan.lat=c.lat;scan.lon=c.lng}
+ keepAwake();scanTick=setInterval(drawScan,150);drawScan()};
+const closeScan=()=>{clearInterval(scanTick);scanTick=null;try{scanStream?.getTracks().forEach(t=>t.stop())}catch(e){}scanStream=null;scanCap=null;
+ if(GNSS)compassOff('scan');else window.removeEventListener('deviceorientationabsolute',onCamOrient);
+ if(!rec)try{wake&&wake.release()}catch(e){}
+ const s0=scan;if(s0&&s0.shots.length)saveScans();scan=null;$('scan')?.remove();
+ if(s0&&s0.shots.length){if(GNSS)exportScan(S.scans.find(x=>x.id===s0.id),true);msg(`立体用の写真を ${s0.shots.length} 枚残した${GNSS?`（ダウンロード/図を重ねる/${s0.folder}）`:''}`)}};
+$('scanbtn').addEventListener('click',openScan);
+/* 書き出し：アプリは写真を撮るたびにダウンロードのフォルダへ入れてあるので、撮り方の記録（JSON）だけ足す。ブラウザは ZIP にまとめる */
+const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
+const makeZip=files=>{const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+ for(const f of files){const nm=enc.encode(f.name),d=f.data,crc=crc32(d),h=new DataView(new ArrayBuffer(30));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);parts.push(h,nm,d);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);cen.push(c,nm);off+=30+nm.length+d.length}
+ const cs=cen.reduce((a,x)=>a+x.byteLength,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+ return new Blob([...parts,...cen,e],{type:'application/zip'})};
+const scanJSON=sc=>JSON.stringify({app:'図を重ねる',app_version:APPV,platform:NATIVE?'Android アプリ':'ブラウザ',name:sc.name,start:new Date(sc.t0).toISOString(),place:{lat:sc.lat,lon:sc.lon,acc:sc.acc},
+ fields:{camera:'背面カメラの方位（度）',tilt:'カメラの上下の傾き（度、下向きがマイナス）',side:'対象のどちら側から撮ったか（対象から見た撮った人の方位、度）',ring:'low=低い段、high=高い段、top=真上',sector:'その段の何番目の向きか（北から時計回り）'},shots:sc.shots},null,1);
+const exportScan=async(sc,auto)=>{if(!sc)return;if(GNSS){try{await GNSS.saveFile({name:'撮り方.json',mime:'application/json',text:scanJSON(sc),folder:sc.folder});if(!auto)msg(`保存した：ダウンロード/図を重ねる/${sc.folder}`)}catch(e){msg('保存できなかった')}return}
+ msg('ZIP にまとめている');const files=[];for(const sh of sc.shots){const b=await getImg('scan:'+sc.id+':'+sh.n);if(b)files.push({name:`${sc.folder}/${sh.file}`,data:new Uint8Array(await b.arrayBuffer())})}
+ files.push({name:`${sc.folder}/撮り方.json`,data:new TextEncoder().encode(scanJSON(sc))});
+ const a=document.createElement('a');a.href=URL.createObjectURL(makeZip(files));a.download=sc.folder+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg(`書き出した：写真 ${files.length-1} 枚`)};
+const scanLayer=L.layerGroup().addTo(map);
+const drawScanPins=()=>{scanLayer.clearLayers();S.scans.forEach(sc=>{if(sc.lat==null)return;L.marker([sc.lat,sc.lon],{icon:L.divIcon({className:'',html:`<div class="scmk">3D<br>${sc.shots.length}枚</div>`,iconSize:[44,34],iconAnchor:[22,17]}),zIndexOffset:550}).bindPopup(`<b>${esc(sc.name)}</b><br>写真 ${sc.shots.length} 枚`).addTo(scanLayer)})};
+const renderScans=()=>{$('scans').innerHTML=S.scans.map(sc=>`<li data-id="${sc.id}"><span class="tn" title="${esc(sc.name)}">${esc(sc.name)}（${sc.shots.length} 枚）</span>${sc.lat!=null?'<button type="button" data-a="go">見る</button>':''}<button type="button" data-a="exp">${NATIVE?'撮り方を保存':'ZIP で書き出す'}</button><button type="button" data-a="del" aria-label="消す">×</button></li>`).join('')};
+$('scans').addEventListener('click',async e=>{const li=e.target.closest('li[data-id]'),a=e.target.dataset.a;if(!li||!a)return;const sc=S.scans.find(x=>x.id===li.dataset.id);if(!sc)return;
+ if(a==='go')map.setView([sc.lat,sc.lon],Math.max(map.getZoom(),18));
+ else if(a==='exp')exportScan(sc);
+ else if(a==='del'){if(!confirm(`「${sc.name}」を一覧から消す？${NATIVE?'（ダウンロードのフォルダの写真は残る）':''}`))return;if(!NATIVE)sc.shots.forEach(sh=>delImg('scan:'+sc.id+':'+sh.n));S.scans=S.scans.filter(x=>x!==sc);save();renderScans();drawScanPins()}});
+renderScans();drawScanPins();
 /* 記録の途中でページが閉じたら、次に開いたときに続きから記録する */
 if(S.rec&&S.rec.pts){const r0=S.rec;startRec(recCtl.btn);rec.id=r0.id;rec.name=r0.name;rec.t0=r0.t0;rec.pts=r0.pts;S.rec=rec;recLine.setLatLngs(rec.pts.map(p=>[p[0],p[1]]));
  if(rec.pts.length)recStart=L.circleMarker([rec.pts[0][0],rec.pts[0][1]],{radius:7,color:'#fff',weight:3,fillColor:TCOL,fillOpacity:1,interactive:false}).addTo(map);msg('前の記録の続きから記録している')}
