@@ -1,0 +1,17 @@
+{
+  "name": "chizu-kasane-app",
+  "private": true,
+  "version": "0.1.0",
+  "description": "図を重ねる の Android アプリ（Capacitor）。画面を消しても歩いた道を記録し、衛星の数を出す",
+  "scripts": {
+    "prepare-www": "node prepare-www.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor-community/background-geolocation": "2.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

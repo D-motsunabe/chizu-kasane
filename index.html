@@ -184,7 +184,7 @@ aside input[type=checkbox]{width:18px;height:18px;flex:none;margin:0 2px 0 0;acc
 </details>
 
 <details class="sec" data-k="rec" open><summary>記録</summary>
-<p class="hint">地図の左上の「記録」で、歩いた道を線で残す。画面を消すと記録が止まるので、記録中は画面を点けたままにする。</p>
+<p class="hint" id="rechint">地図の左上の「記録」で、歩いた道を線で残す。画面を消すと記録が止まるので、記録中は画面を点けたままにする（Android のアプリなら画面を消しても続く）。</p>
 <ul id="tracks"></ul>
 </details>
 
@@ -400,7 +400,9 @@ if(!S.layers.find(x=>x.id==='red05')){const k=S.layers.findIndex(x=>x.id==='red1
 LAYERS0.forEach(l=>{if(!S.layers.find(x=>x.id===l.id))S.layers.push({id:l.id,on:false,op:1})});
 /* 全国Q地図の標高タイルは、地図が主な中身の公開サイトで使うには Q地図への申請が要る（https://qchizu.jp/reprint/）。
    公開しているページ（github.io）では出さず、家の PC で開いたときだけ使う */
-const PUBLIC=/\.github\.io$/.test(location.hostname);
+/* アプリ（Capacitor）で開いているか。アプリも誰でも入れられるので、公開ページと同じ扱いにする */
+const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+const PUBLIC=/\.github\.io$/.test(location.hostname)||NATIVE;
 if(PUBLIC)S.layers=S.layers.filter(s=>!['red1m','ctr1m'].includes(s.id));
 S.layers=S.layers.filter(s=>s.custom||def(s.id));
 const IMG={};
@@ -665,7 +667,13 @@ let lastPin=0;
  ['pointerup','pointercancel'].forEach(n=>el.addEventListener(n,()=>{clear();if(lp){const id=lp.id;lp=null;setTimeout(()=>PM[id]?.openPopup(),400)}}));
  map.on('movestart zoomstart',clear)})();
 const LocCtl=L.Control.extend({options:{position:'topleft'},onAdd(){const b=L.DomUtil.create('button','locbtn');b.type='button';b.textContent='現在地';L.DomEvent.disableClickPropagation(b);b.addEventListener('click',()=>toggleLoc(b));return b}});
-let locWatch=null,locMk=null,locCirc=null,locFirst=true,heading=null,orientOn=false;
+let locWatch=null,locMk=null,locCirc=null,locFirst=true,heading=null,orientOn=false,lastAcc=null;
+/* アプリのときだけ使える力：画面を消しても続く位置の記録（BackgroundGeolocation）と、衛星の数（Gnss） */
+const BG=NATIVE?Capacitor.registerPlugin('BackgroundGeolocation'):null,GNSS=NATIVE?Capacitor.registerPlugin('Gnss'):null;
+let gnss=null;const gnssUsers=new Set();
+if(GNSS)GNSS.addListener('status',s=>{gnss=s;if(typeof drawRecBar==='function')drawRecBar()});
+const gnssOn=who=>{if(!GNSS)return;gnssUsers.add(who);GNSS.start().catch(()=>{})};
+const gnssOff=who=>{if(!GNSS)return;gnssUsers.delete(who);if(!gnssUsers.size){GNSS.stop().catch(()=>{});gnss=null}};
 /* 向き：iPhone は webkitCompassHeading、Android は deviceorientationabsolute の alpha から。歩いているときは GPS の進む向きも使う */
 const setHeading=h=>{heading=h;const el=locMk?.getElement()?.querySelector('.me');if(!el)return;el.classList.toggle('dir',h!=null);if(h!=null)el.querySelector('.cone').style.transform=`rotate(${h}deg)`};
 const onOrient=e=>{let h=null;if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;else if(e.absolute&&typeof e.alpha==='number')h=360-e.alpha;
@@ -675,12 +683,13 @@ const startOrient=()=>{if(orientOn)return;orientOn=true;
  /* iPhone は向きを使ってよいか聞く（許されるまで向きは届かない） */
  try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().catch(()=>{})}catch(e){}};
 const stopOrient=()=>{orientOn=false;window.removeEventListener('deviceorientationabsolute',onOrient);window.removeEventListener('deviceorientation',onOrient);heading=null};
-const toggleLoc=b=>{if(locWatch!==null){navigator.geolocation.clearWatch(locWatch);locWatch=null;stopOrient();b.classList.remove('on');if(locMk){map.removeLayer(locMk);map.removeLayer(locCirc);locMk=locCirc=null}return}
+const toggleLoc=b=>{if(locWatch!==null){navigator.geolocation.clearWatch(locWatch);locWatch=null;stopOrient();gnssOff('loc');lastAcc=null;if(typeof drawRecBar==='function')drawRecBar();b.classList.remove('on');if(locMk){map.removeLayer(locMk);map.removeLayer(locCirc);locMk=locCirc=null}return}
  if(!navigator.geolocation){msg('この端末では現在地が取れない');return}
- b.classList.add('on');locFirst=true;msg('現在地を探している');startOrient();
+ b.classList.add('on');locFirst=true;msg('現在地を探している');startOrient();gnssOn('loc');
  locWatch=navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude],acc=p.coords.accuracy;
   if(!locMk){locMk=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"><div class="cone"></div></div>',iconSize:[22,22],iconAnchor:[11,11]}),interactive:false,zIndexOffset:900}).addTo(map);locCirc=L.circle(ll,{radius:acc,color:'#2b7bff',weight:1,fillOpacity:.12,interactive:false}).addTo(map);setHeading(heading)}
   else{locMk.setLatLng(ll);locCirc.setLatLng(ll).setRadius(acc)}
+  lastAcc=Math.round(acc);if(typeof drawRecBar==='function')drawRecBar();
   if(!orientOn&&p.coords.heading!=null&&!isNaN(p.coords.heading)&&(p.coords.speed||0)>.5)setHeading(p.coords.heading);
   if(locFirst){map.setView(ll,Math.max(map.getZoom(),17));locFirst=false;msg(`現在地（誤差 ${Math.round(acc)} m）`)}},
   e=>{msg(e.code===1?'現在地を使うのが許されていない。ブラウザの設定で位置情報を許す':'現在地が取れなかった');b.classList.remove('on');navigator.geolocation.clearWatch(locWatch);locWatch=null;stopOrient()},
@@ -695,8 +704,9 @@ const TCOL='#1f5eff';
 const distM=(a,b)=>map.distance([a[0],a[1]],[b[0],b[1]]);
 const trackStats=pts=>{let d=0,up=0,dn=0,last=null;for(let i=0;i<pts.length;i++){if(i)d+=distM(pts[i-1],pts[i]);const e=pts[i][4];if(e!=null){if(last==null)last=e;else{const de=e-last;if(de>=3){up+=de;last=e}else if(de<=-3){dn-=de;last=e}}}}return {d,up,dn}};
 const fmtT=ms=>{const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}時間${m}分`:`${m}分${s%60}秒`};
-const drawRecBar=()=>{if(!rec){recBar.hidden=true;return}const st=trackStats(rec.pts),last=rec.pts[rec.pts.length-1];
- recBar.hidden=false;recBar.innerHTML=`<span>時間 <b>${fmtT(Date.now()-rec.t0)}</b></span><span>道のり <b>${(st.d/1000).toFixed(2)}</b> km</span><span>のぼり <b>${Math.round(st.up)}</b> m</span>${last&&last[4]!=null?`<span>標高 <b>${Math.round(last[4])}</b> m</span>`:''}`};
+const gpsSpans=()=>(lastAcc!=null?`<span>誤差 <b>±${lastAcc}</b> m</span>`:'')+(gnss?`<span>衛星 <b>${gnss.used}</b>/${gnss.total}${gnss.usedByConstellation&&gnss.usedByConstellation['みちびき']?`（みちびき ${gnss.usedByConstellation['みちびき']}）`:''}</span>`:'');
+const drawRecBar=()=>{if(!rec){const g=locWatch!==null?gpsSpans():'';recBar.hidden=!g;recBar.innerHTML=g;return}const st=trackStats(rec.pts),last=rec.pts[rec.pts.length-1];
+ recBar.hidden=false;recBar.innerHTML=`<span>時間 <b>${fmtT(Date.now()-rec.t0)}</b></span><span>道のり <b>${(st.d/1000).toFixed(2)}</b> km</span><span>のぼり <b>${Math.round(st.up)}</b> m</span>${last&&last[4]!=null?`<span>標高 <b>${Math.round(last[4])}</b> m</span>`:''}`+gpsSpans()};
 const recLayers={};
 const showTrack=tr=>{if(recLayers[tr.id])map.removeLayer(recLayers[tr.id]);if(tr.hide||tr.pts.length<2)return;
  recLayers[tr.id]=L.polyline(tr.pts.map(p=>[p[0],p[1]]),{color:TCOL,weight:4,opacity:.85,interactive:false}).addTo(map)};
@@ -712,15 +722,20 @@ document.addEventListener('visibilitychange',()=>{if(rec&&document.visibilitySta
 const startRec=btn=>{if(!navigator.geolocation){msg('この端末では現在地が取れない');return}
  const d=new Date(),name=`${d.getMonth()+1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')} からの記録`;
  rec={id:'t'+Date.now().toString(36),name,t0:Date.now(),pts:[]};S.rec=rec;btn.classList.add('on');btn.textContent='記録を終える';
- recLine=L.polyline([],{color:TCOL,weight:5,opacity:.9,interactive:false}).addTo(map);keepAwake();
- recWatch=navigator.geolocation.watchPosition(async p=>{const c=p.coords;if(c.accuracy>60)return;const pt=[c.latitude,c.longitude,p.timestamp,Math.round(c.accuracy),null];
-  const last=rec.pts[rec.pts.length-1];if(last&&distM(last,pt)<Math.max(5,c.accuracy/3))return;
+ recLine=L.polyline([],{color:TCOL,weight:5,opacity:.9,interactive:false}).addTo(map);
+ const onFix=async(lat,lng,time,acc)=>{if(!rec)return;lastAcc=Math.round(acc);if(acc>60){drawRecBar();return}const pt=[lat,lng,time,Math.round(acc),null];
+  const last=rec.pts[rec.pts.length-1];if(last&&distM(last,pt)<Math.max(5,acc/3)){drawRecBar();return}
   rec.pts.push(pt);recLine.addLatLng([pt[0],pt[1]]);
   if(!recStart){recStart=L.circleMarker([pt[0],pt[1]],{radius:7,color:'#fff',weight:3,fillColor:TCOL,fillOpacity:1,interactive:false}).addTo(map)}
   try{const r=await elevAt(pt[0],pt[1]);if(r)pt[4]=Math.round(r.v*10)/10}catch(e){}
-  save();drawRecBar()},e=>{if(e.code===1)msg('位置情報が許されていないので記録できない')},{enableHighAccuracy:true,maximumAge:3000,timeout:30000});
- recTimer=setInterval(drawRecBar,1000);drawRecBar();msg('記録を始めた。画面は点けたままにしてね')};
-const stopRec=btn=>{if(recWatch!==null)navigator.geolocation.clearWatch(recWatch);recWatch=null;clearInterval(recTimer);
+  save();drawRecBar()};
+ if(BG){/* アプリ：通知を出して、画面を消しても位置を取り続ける */
+  GNSS.requestNotifications().catch(()=>{}).then(()=>BG.addWatcher({backgroundTitle:'図を重ねる',backgroundMessage:'歩いた道を記録している',requestPermissions:true,stale:false,distanceFilter:3},(loc,err)=>{
+   if(err){if(err.code==='NOT_AUTHORIZED')msg('位置情報が許されていないので記録できない');return}if(loc)onFix(loc.latitude,loc.longitude,loc.time,loc.accuracy)})).then(id=>{recWatch=id});
+  gnssOn('rec')}
+ else{keepAwake();recWatch=navigator.geolocation.watchPosition(p=>onFix(p.coords.latitude,p.coords.longitude,p.timestamp,p.coords.accuracy),e=>{if(e.code===1)msg('位置情報が許されていないので記録できない')},{enableHighAccuracy:true,maximumAge:3000,timeout:30000})}
+ recTimer=setInterval(drawRecBar,1000);drawRecBar();msg(BG?'記録を始めた。画面を消しても続く':'記録を始めた。画面は点けたままにしてね')};
+const stopRec=btn=>{if(recWatch!==null){if(BG)BG.removeWatcher({id:recWatch}).catch(()=>{});else navigator.geolocation.clearWatch(recWatch)}recWatch=null;clearInterval(recTimer);gnssOff('rec');
  try{wake&&wake.release()}catch(e){}wake=null;btn.classList.remove('on');btn.textContent='記録';
  if(recLine){map.removeLayer(recLine);recLine=null}if(recStart){map.removeLayer(recStart);recStart=null}
  if(rec&&rec.pts.length>1){S.tracks.unshift(rec);showTrack(rec);msg(`記録を残した：${rec.name}`)}else msg('点が少なかったので残さなかった');
