@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>図を重ねる</title>
+<title>ただたか</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@900&family=M+PLUS+2:wght@500;700&display=swap" rel="stylesheet">
@@ -219,9 +219,13 @@ body.setupon #climb{display:none}
  .top{padding:6px 10px;gap:10px}
  .top h1{font-size:17px;flex:none}
  #msg{font-size:12px;line-height:1.35;flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
- #menubtn{display:block;flex:none;order:3;background:#fff;color:var(--main);border:0;border-radius:8px;font:700 14px/1 "M PLUS 2",sans-serif;padding:9px 12px;cursor:pointer}
+ #menubtn{display:flex;flex:none;order:-1;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:40px;height:38px;margin-left:-4px;background:transparent;border:0;border-radius:8px;padding:0;cursor:pointer}
+ #menubtn i{display:block;width:22px;height:3px;border-radius:2px;background:#fff;transition:transform .2s,opacity .2s}
+ body.menu #menubtn i:nth-child(1){transform:translateY(8px) rotate(45deg)}
+ body.menu #menubtn i:nth-child(2){opacity:0}
+ body.menu #menubtn i:nth-child(3){transform:translateY(-8px) rotate(-45deg)}
  .wrap{position:relative}
- aside{position:absolute;left:0;right:0;bottom:0;width:auto;max-height:72%;z-index:1500;background:var(--base);border-right:0;border-top:3px solid var(--main);border-radius:14px 14px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.25);transform:translateY(105%);transition:transform .2s;padding:4px 14px 24px}
+ aside{position:absolute;left:0;top:0;bottom:0;width:min(86vw,340px);max-height:none;z-index:1500;background:var(--base);border-right:3px solid var(--main);border-radius:0 14px 14px 0;box-shadow:4px 0 18px rgba(0,0,0,.25);transform:translateX(-105%);transition:transform .2s;padding:4px 14px 24px}
  body.menu aside{transform:none}
  .panes{flex-direction:column}
  #figpane,#map{height:auto;flex:1}
@@ -244,7 +248,7 @@ aside input[type=checkbox]{width:18px;height:18px;flex:none;margin:0 2px 0 0;acc
 </style>
 </head>
 <body>
-<header class="top"><h1>図を重ねる</h1><button id="menubtn" type="button" aria-expanded="false" aria-controls="side">メニュー</button><span id="msg">図を読み込むか、画面の切り抜きを Ctrl+V で貼り付けると始まる</span></header>
+<header class="top"><h1>ただたか</h1><button id="menubtn" type="button" aria-expanded="false" aria-controls="side" aria-label="メニューを開く"><i></i><i></i><i></i></button><span id="msg">図を読み込むか、画面の切り抜きを Ctrl+V で貼り付けると始まる</span></header>
 <div class="wrap" id="wrap">
 <aside id="side">
 <details class="sec" data-k="map" open><summary>地図</summary>
@@ -735,7 +739,7 @@ addEventListener('drop',e=>{e.preventDefault();readFile(e.dataTransfer.files[0])
 
 /* 書き出しと読み込み */
 $('exp').addEventListener('click',()=>{const out={v:1,state:S,img:{}};S.figs.forEach(f=>out.img[f.id]=IMG[f.id]||null);
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download=`図を重ねる_${stamp().slice(0,10)}.json`;a.click();msg('書き出した')});
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download=`ただたか_${stamp().slice(0,10)}.json`;a.click();msg('書き出した')});
 $('imp').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';if(!file)return;const r=new FileReader();
  r.onload=()=>{try{const d=JSON.parse(r.result);let k=0;(d.state?.figs||[]).forEach(f=>{if(S.figs.find(x=>x.id===f.id)||!d.img?.[f.id])return;S.figs.push(f);IMG[f.id]=d.img[f.id];putImg(f.id,d.img[f.id]);k++});
   let pk=0;(d.state?.pins||[]).forEach(p=>{if(!S.pins.find(x=>x.id===p.id)){S.pins.push(p);pk++}});if(pk)drawPins2();
@@ -786,7 +790,7 @@ if(!S.fold)S.fold={};
 document.querySelectorAll('aside details[data-k]').forEach(d=>{const k=d.dataset.k;if(k in S.fold)d.open=S.fold[k];d.addEventListener('toggle',()=>{S.fold[k]=d.open;save();if(k==='map'||k==='fig')map.invalidateSize()})});
 
 /* スマホのメニューと、長押しでピン、現在地 */
-const setMenu=on=>{document.body.classList.toggle('menu',on);$('menubtn').setAttribute('aria-expanded',on);$('menubtn').textContent=on?'閉じる':'メニュー'};
+const setMenu=on=>{document.body.classList.toggle('menu',on);$('menubtn').setAttribute('aria-expanded',on);$('menubtn').setAttribute('aria-label',on?'メニューを閉じる':'メニューを開く')};
 $('menubtn').addEventListener('click',()=>setMenu(!document.body.classList.contains('menu')));
 map.on('click',()=>{if(document.body.classList.contains('menu')&&!placing)setMenu(false)});
 let lastPin=0;
@@ -866,7 +870,7 @@ const fileBase=tr=>tr.name.replace(/[^0-9A-Za-z一-龥ぁ-んァ-ン _.-]/g,'_')
 const saveText=async(name,mime,text)=>{if(GNSS){try{const r=await GNSS.saveFile({name,mime,text,share:true});msg(`保存した：${r.path}（送り先を選ぶ画面も出す）`)}catch(e){msg('保存できなかった：'+(e&&e.message||e))}return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 const exportTicks=async tr=>{const ticks=(await getTicks(tr.id)).sort((a,b)=>a.t-b.t).map(({tr:_,...t})=>t),st=trackStats(tr.pts);
- const out={app:'図を重ねる',app_version:APPV,platform:NATIVE?'Android アプリ':'ブラウザ',user_agent:navigator.userAgent,exported:new Date().toISOString(),name:tr.name,start:new Date(tr.t0).toISOString(),end:tr.t1?new Date(tr.t1).toISOString():tr.pts.length?new Date(tr.pts[tr.pts.length-1][2]).toISOString():null,
+ const out={app:'ただたか',app_version:APPV,platform:NATIVE?'Android アプリ':'ブラウザ',user_agent:navigator.userAgent,exported:new Date().toISOString(),name:tr.name,start:new Date(tr.t0).toISOString(),end:tr.t1?new Date(tr.t1).toISOString():tr.pts.length?new Date(tr.pts[tr.pts.length-1][2]).toISOString():null,
   climb:tr.kind==='climb'?{map_name:tr.mapName||null,map_meshes:tr.meshes||[],note:'「山に登る」で始めて「下山する」で終えた一回の山行'}:undefined,
   distance_m:Math.round(st.d),climb_m:Math.round(st.up),descent_m:Math.round(st.dn),
   accuracy_basis:ACC_BASIS,checks:(S.checks||[]).filter(c=>tr.pts.length&&c.t0>=tr.pts[0][2]-600000&&c.t0<=tr.pts[tr.pts.length-1][2]+600000).map(chkOut),
@@ -879,7 +883,7 @@ $('tracks').addEventListener('click',e=>{const li=e.target.closest('li[data-id]'
  if(a==='show'){tr.hide=!e.target.checked;showTrack(tr);showErr(tr);save()}
  else if(a==='err'){tr.showErr=!tr.showErr;showErr(tr);renderTracks();save()}
  else if(a==='go'&&tr.pts.length)map.fitBounds(L.latLngBounds(tr.pts.map(p=>[p[0],p[1]])),{padding:[30,30]});
- else if(a==='gpx'){const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="図を重ねる" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${esc(tr.name)}</name><trkseg>\n`+tr.pts.map(p=>`<trkpt lat="${p[0].toFixed(7)}" lon="${p[1].toFixed(7)}">${p[4]!=null?`<ele>${p[4].toFixed(1)}</ele>`:''}<time>${new Date(p[2]).toISOString()}</time></trkpt>`).join('\n')+`\n</trkseg></trk></gpx>\n`;
+ else if(a==='gpx'){const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="ただたか" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${esc(tr.name)}</name><trkseg>\n`+tr.pts.map(p=>`<trkpt lat="${p[0].toFixed(7)}" lon="${p[1].toFixed(7)}">${p[4]!=null?`<ele>${p[4].toFixed(1)}</ele>`:''}<time>${new Date(p[2]).toISOString()}</time></trkpt>`).join('\n')+`\n</trkseg></trk></gpx>\n`;
   saveText(fileBase(tr)+'.gpx','application/gpx+xml',g)}
  else if(a==='json')exportTicks(tr)
  else if(a==='del'){if(!confirm(`「${tr.name}」の記録を消す？`))return;if(recLayers[tr.id])map.removeLayer(recLayers[tr.id]);tr.showErr=false;showErr(tr);S.tracks=S.tracks.filter(x=>x!==tr);delTicks(tr.id);renderTracks();save()}});
@@ -904,7 +908,7 @@ const startRec=(btn,ctx)=>{if(!navigator.geolocation){msg('この端末では現
   try{const r=await elevAt(pt[0],pt[1]);if(r)pt[4]=Math.round(r.v*10)/10}catch(e){}
   save();drawRecBar()};
  if(BG){/* アプリ：通知を出して、画面を消しても位置を取り続ける */
-  GNSS.requestNotifications().catch(()=>{}).then(()=>BG.addWatcher({backgroundTitle:'図を重ねる',backgroundMessage:'歩いた道を記録している',requestPermissions:true,stale:false,distanceFilter:0},(loc,err)=>{
+  GNSS.requestNotifications().catch(()=>{}).then(()=>BG.addWatcher({backgroundTitle:'ただたか',backgroundMessage:'歩いた道を記録している',requestPermissions:true,stale:false,distanceFilter:0},(loc,err)=>{
    if(err){if(err.code==='NOT_AUTHORIZED')msg('位置情報が許されていないので記録できない');return}if(loc)onFix(loc.latitude,loc.longitude,loc.time,loc.accuracy,{alt:loc.altitude,altAcc:loc.altitudeAccuracy,speed:loc.speed,bearing:loc.bearing,mock:loc.simulated})})).then(id=>{recWatch=id});
   gnssOn('rec');compassOn('rec')}
  else{keepAwake();recWatch=navigator.geolocation.watchPosition(p=>onFix(p.coords.latitude,p.coords.longitude,p.timestamp,p.coords.accuracy,{alt:p.coords.altitude,altAcc:p.coords.altitudeAccuracy,speed:p.coords.speed,bearing:p.coords.heading}),e=>{if(e.code===1)msg('位置情報が許されていないので記録できない')},{enableHighAccuracy:true,maximumAge:3000,timeout:30000})}
@@ -1168,7 +1172,7 @@ const makeZip=files=>{const enc=new TextEncoder(),parts=[],cen=[];let off=0;
   const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);cen.push(c,nm);off+=30+nm.length+d.length}
  const cs=cen.reduce((a,x)=>a+x.byteLength,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
  return new Blob([...parts,...cen,e],{type:'application/zip'})};
-const scanJSON=sc=>JSON.stringify({app:'図を重ねる',app_version:APPV,platform:NATIVE?'Android アプリ':'ブラウザ',name:sc.name,start:new Date(sc.t0).toISOString(),place:{lat:sc.lat,lon:sc.lon,acc:sc.acc},
+const scanJSON=sc=>JSON.stringify({app:'ただたか',app_version:APPV,platform:NATIVE?'Android アプリ':'ブラウザ',name:sc.name,start:new Date(sc.t0).toISOString(),place:{lat:sc.lat,lon:sc.lon,acc:sc.acc},
  fields:{camera:'背面カメラの方位（度）',tilt:'カメラの上下の傾き（度、下向きがマイナス）',side:'対象のどちら側から撮ったか（対象から見た撮った人の方位、度）',ring:'low=低い段、high=高い段、top=真上',sector:'その段の何番目の向きか（北から時計回り）'},shots:sc.shots},null,1);
 const exportScan=async(sc,auto)=>{if(!sc)return;if(GNSS){try{await GNSS.saveFile({name:'撮り方.json',mime:'application/json',text:scanJSON(sc),folder:sc.folder,share:!auto});if(!auto)msg(`保存した：ダウンロード/図を重ねる/${sc.folder}`)}catch(e){msg('保存できなかった')}return}
  msg('ZIP にまとめている');const files=[];for(const sh of sc.shots){const b=await getImg('scan:'+sc.id+':'+sh.n);if(b)files.push({name:`${sc.folder}/${sh.file}`,data:new Uint8Array(await b.arrayBuffer())})}

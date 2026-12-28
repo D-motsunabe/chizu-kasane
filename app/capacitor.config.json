@@ -1,6 +1,6 @@
 {
   "appId": "io.github.dmotsunabe.chizukasane",
-  "appName": "図を重ねる",
+  "appName": "ただたか",
   "webDir": "www",
   "android": {
     "useLegacyBridge": true

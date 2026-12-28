@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">図を重ねる</string>
-    <string name="title_activity_main">図を重ねる</string>
+    <string name="app_name">ただたか</string>
+    <string name="title_activity_main">ただたか</string>
     <string name="package_name">io.github.dmotsunabe.chizukasane</string>
     <string name="custom_url_scheme">io.github.dmotsunabe.chizukasane</string>
     <string name="capacitor_background_geolocation_notification_channel_name">歩いた道の記録</string>
