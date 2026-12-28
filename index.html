@@ -177,6 +177,16 @@ aside .btn{min-height:38px}
 #setup .su-btns{display:flex;gap:8px;margin-top:6px}
 #setup .su-btns .btn{flex:1}
 #setup .su-start{display:block;width:100%;margin-top:8px;font-size:16px;padding:12px;background:#1f5eff;border-color:#1f5eff}
+#su-have{margin:4px 0 8px}
+#su-have p{margin:2px 0 6px;font-size:13px;color:#556}
+#su-maps{list-style:none;margin:0;padding:0}
+#su-maps li{border:1px solid #d5ddeb;border-radius:10px;padding:8px 10px;margin:6px 0;display:grid;grid-template-columns:1fr auto auto;gap:4px 6px;align-items:center}
+#su-maps li .mn{font-weight:800;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#su-maps li small{grid-column:1/-1;color:#667;font-size:12px}
+#su-maps li .go{grid-column:1/-1;font:800 15px "M PLUS 2",sans-serif;color:#fff;background:#ff6a00;border:0;border-radius:999px;padding:10px;cursor:pointer}
+#su-maps li .sm{font:700 12px "M PLUS 2",sans-serif;border:1px solid #b9c4d8;background:#fff;border-radius:8px;padding:4px 8px;cursor:pointer;color:#334}
+#su-newbtn{display:block;width:100%;margin:4px 0;font:700 14px "M PLUS 2",sans-serif;padding:9px;border:1px dashed var(--main);background:#fff;color:var(--main);border-radius:10px;cursor:pointer}
+#tracks .kind{font-size:11px;font-weight:800;color:#fff;background:#ff6a00;border-radius:6px;padding:1px 5px;margin-right:4px}
 #climb{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);z-index:800;font:800 18px "M PLUS 2",sans-serif;color:#fff;background:#ff6a00;border:3px solid #fff;border-radius:999px;padding:14px 34px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap}
 #climb.down{background:#1f5eff}
 body.setupon #climb{display:none}
@@ -270,7 +280,7 @@ aside input[type=checkbox]{width:18px;height:18px;flex:none;margin:0 2px 0 0;acc
 </details>
 
 <details class="sec" data-k="rec" open><summary>記録</summary>
-<p class="hint" id="rechint">地図の左上の「記録」で、歩いた道を線で残す。画面を消すと記録が止まるので、記録中は画面を点けたままにする（Android のアプリなら画面を消しても続く）。</p>
+<p class="hint" id="rechint">地図の下の「山に登る」で入れてある地図を選んで登りはじめると、「下山する」までが一回の山行として一つにまとまって残る。地図の左上の「記録」でも、歩いた道を線で残せる。画面を消すと記録が止まるので、記録中は画面を点けたままにする（Android のアプリなら画面を消しても続く）。</p>
 <ul id="tracks"></ul>
 </details>
 
@@ -317,6 +327,8 @@ aside input[type=checkbox]{width:18px;height:18px;flex:none;margin:0 2px 0 0;acc
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <div id="setup" hidden><div class="su-head"><b id="su-title">どこの地図を入れますか</b><button type="button" id="su-x" aria-label="閉じる">×</button></div>
+<div id="su-have" hidden><p>端末に入れてある地図。選ぶとそのまま記録が始まる（電波がなくても見られる）。</p><ul id="su-maps"></ul><button type="button" id="su-newbtn">新しく地図を入れる</button></div>
+<div id="su-new">
 <p class="hint">電波のない山でも見られるように、よく行く山のまわりの地図を端末に入れておく。2万5千分1地形図の区画（およそ 9 × 11 km）ごとに選ぶ。</p>
 <div class="su-tabs"><button type="button" data-m="mt" class="on">山の名前で</button><button type="button" data-m="sheet">地形図の区画で</button><button type="button" data-m="pref">都道府県から</button></div>
 <div class="su-pane" data-m="mt"><div class="su-row"><input id="su-q" type="search" placeholder="例：大文字山" enterkeyhint="search"><button type="button" id="su-go">探す</button></div><ul id="su-res"></ul></div>
@@ -326,6 +338,7 @@ aside input[type=checkbox]{width:18px;height:18px;flex:none;margin:0 2px 0 0;acc
 <label class="su-fine"><input type="checkbox" id="su-fine">いちばん細かいところまで入れる（重くなる）</label>
 <div class="su-btns"><button type="button" id="su-skip" class="btn ghost">閉じる</button><button type="button" id="su-dl" class="btn go">地図を入れる</button></div>
 <button type="button" id="su-start" class="btn go su-start">登りはじめる（記録を始める）</button>
+</div>
 <div id="su-info"></div><div class="bar" hidden><i></i></div></div>
 <script>
 {
@@ -846,14 +859,15 @@ const showErr=tr=>{if(errLayers[tr.id]){map.removeLayer(errLayers[tr.id]);delete
  errLayers[tr.id]=L.layerGroup(tr.pts.filter(p=>p[3]).flatMap(p=>[L.circle([p[0],p[1]],{radius:p[3],color:'#1f5eff',weight:1,opacity:.35,fillOpacity:.06,interactive:false}),L.circle([p[0],p[1]],{radius:p[3]*K95H,color:'#1f5eff',weight:1,opacity:.25,dashArray:'3 4',fill:false,interactive:false})])).addTo(map)};
 const showTrack=tr=>{if(recLayers[tr.id])map.removeLayer(recLayers[tr.id]);if(tr.hide||tr.pts.length<2)return;
  recLayers[tr.id]=L.polyline(tr.pts.map(p=>[p[0],p[1]]),{color:TCOL,weight:4,opacity:.85,interactive:false}).addTo(map)};
-const renderTracks=()=>{$('tracks').innerHTML=S.tracks.map(tr=>{const st=trackStats(tr.pts);return `<li data-id="${tr.id}"><input type="checkbox" data-a="show" ${tr.hide?'':'checked'} aria-label="${esc(tr.name)}を地図に出す"><span class="tn" title="${esc(tr.name)}">${esc(tr.name)}（${(st.d/1000).toFixed(1)} km）</span><button type="button" data-a="go">見る</button><button type="button" data-a="gpx">GPX</button><button type="button" data-a="err" title="線の点ごとに、横の誤差の範囲を円で出す">${tr.showErr?'誤差を消す':'誤差'}</button><button type="button" data-a="json" title="一回ごとの位置・誤差・標高・速さ・向き・衛星をJSONで書き出す">データ</button><button type="button" data-a="del" aria-label="${esc(tr.name)}を消す">×</button></li>`}).join('')};
-const APPV='0.7.1';
+const renderTracks=()=>{$('tracks').innerHTML=S.tracks.map(tr=>{const st=trackStats(tr.pts);return `<li data-id="${tr.id}"><input type="checkbox" data-a="show" ${tr.hide?'':'checked'} aria-label="${esc(tr.name)}を地図に出す"><span class="tn" title="${esc(tr.name)}">${tr.kind==='climb'?'<span class="kind">山行</span>':''}${esc(tr.name)}（${(st.d/1000).toFixed(1)} km${tr.t1?'・'+fmtT(tr.t1-tr.t0):''}）</span><button type="button" data-a="go">見る</button><button type="button" data-a="gpx">GPX</button><button type="button" data-a="err" title="線の点ごとに、横の誤差の範囲を円で出す">${tr.showErr?'誤差を消す':'誤差'}</button><button type="button" data-a="json" title="一回ごとの位置・誤差・標高・速さ・向き・衛星をJSONで書き出す">データ</button><button type="button" data-a="del" aria-label="${esc(tr.name)}を消す">×</button></li>`}).join('')};
+const APPV='0.8.0';
 const fileBase=tr=>tr.name.replace(/[^0-9A-Za-z一-龥ぁ-んァ-ン _.-]/g,'_');
 /* アプリ（WebView）ではリンクからのダウンロードが動かないので、端末の「ダウンロード」のフォルダに書く */
 const saveText=async(name,mime,text)=>{if(GNSS){try{const r=await GNSS.saveFile({name,mime,text,share:true});msg(`保存した：${r.path}（送り先を選ぶ画面も出す）`)}catch(e){msg('保存できなかった：'+(e&&e.message||e))}return}
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 const exportTicks=async tr=>{const ticks=(await getTicks(tr.id)).sort((a,b)=>a.t-b.t).map(({tr:_,...t})=>t),st=trackStats(tr.pts);
- const out={app:'図を重ねる',app_version:APPV,platform:NATIVE?'Android アプリ':'ブラウザ',user_agent:navigator.userAgent,exported:new Date().toISOString(),name:tr.name,start:new Date(tr.t0).toISOString(),end:tr.pts.length?new Date(tr.pts[tr.pts.length-1][2]).toISOString():null,
+ const out={app:'図を重ねる',app_version:APPV,platform:NATIVE?'Android アプリ':'ブラウザ',user_agent:navigator.userAgent,exported:new Date().toISOString(),name:tr.name,start:new Date(tr.t0).toISOString(),end:tr.t1?new Date(tr.t1).toISOString():tr.pts.length?new Date(tr.pts[tr.pts.length-1][2]).toISOString():null,
+  climb:tr.kind==='climb'?{map_name:tr.mapName||null,map_meshes:tr.meshes||[],note:'「山に登る」で始めて「下山する」で終えた一回の山行'}:undefined,
   distance_m:Math.round(st.d),climb_m:Math.round(st.up),descent_m:Math.round(st.dn),
   accuracy_basis:ACC_BASIS,checks:(S.checks||[]).filter(c=>tr.pts.length&&c.t0>=tr.pts[0][2]-600000&&c.t0<=tr.pts[tr.pts.length-1][2]+600000).map(chkOut),
   fields:{t:'時刻（ミリ秒）',acc:'水平の誤差の目安（m、1σ相当＝68%）。真の位置がこの半径の円に入る見込みが68%（accuracy_basis を見る）',acc95:'水平の誤差の目安（m、2σ相当＝95%）。誤差が円形の二次元正規分布だと仮定して acc×1.62（二次元なので2倍ではない）',alt:'GPSの高さ（m）。楕円体高で、地図の標高（海面からの高さ）とはジオイド高（京都で35〜40 mほど）ずれる',altAcc:'高さの誤差の目安（m、1σ＝68%）',altAcc95:'高さの誤差の目安（m、2σ相当＝95%）。正規分布を仮定して altAcc×1.96',mock:'作り物の位置（他のアプリが入れた位置）だったか。true なら証拠に使わない',err3d:'横と高さの誤差の目安を合わせた値（m）。決まった信頼の割合はない、目安の目安',speed:'速さ（m/秒）',course:'GPSの進む向き（度）',heading:'端末の向き（真北から時計回りの度）',camera:'背面カメラが向いている方位（度）',cameraTilt:'背面カメラの上下の傾き（度、下向きがマイナス）',headingAcc:'方位センサーの確かさ（0〜3、3がいちばん良い）',sats:'衛星（used=位置に使った数、total=見えている数、used_by=種類ごと、cn0=電波の強さの平均 dB-Hz）',elev:'地図の標高（m）',elevSrc:'標高の出どころ',line:'線に使ったか',skip:'線に使わなかったわけ'},
@@ -871,9 +885,9 @@ $('tracks').addEventListener('click',e=>{const li=e.target.closest('li[data-id]'
  else if(a==='del'){if(!confirm(`「${tr.name}」の記録を消す？`))return;if(recLayers[tr.id])map.removeLayer(recLayers[tr.id]);tr.showErr=false;showErr(tr);S.tracks=S.tracks.filter(x=>x!==tr);delTicks(tr.id);renderTracks();save()}});
 const keepAwake=async()=>{try{if('wakeLock' in navigator&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen')}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(rec&&document.visibilityState==='visible')keepAwake()});
-const startRec=btn=>{if(!navigator.geolocation){msg('この端末では現在地が取れない');return}
- const d=new Date(),name=`${d.getMonth()+1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')} からの記録`;
- rec={id:'t'+Date.now().toString(36),name,t0:Date.now(),pts:[]};S.rec=rec;btn.classList.add('on');btn.textContent='記録を終える';
+const startRec=(btn,ctx)=>{if(!navigator.geolocation){msg('この端末では現在地が取れない');return}
+ const d=new Date(),hm=`${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`,name=ctx?`${ctx.mapName}　${d.getMonth()+1}月${d.getDate()}日 ${hm}〜`:`${d.getMonth()+1}月${d.getDate()}日 ${hm} からの記録`;
+ rec={id:'t'+Date.now().toString(36),name,t0:Date.now(),pts:[]};if(ctx){rec.kind='climb';rec.mapId=ctx.mapId||null;rec.mapName=ctx.mapName;rec.meshes=ctx.meshes||[]}S.rec=rec;btn.classList.add('on');btn.textContent='記録を終える';
  recLine=L.polyline([],{color:TCOL,weight:5,opacity:.9,interactive:false}).addTo(map);
  const onFix=async(lat,lng,time,acc,x={})=>{if(!rec)return;lastAcc=Math.round(acc);if(x.altAcc!=null)lastAltAcc=Math.round(x.altAcc);
   if(locWatch===null)placeMe([lat,lng],acc);tellPlace(lat,lng);lastFix={lat,lon:lng,acc:Math.round(acc*10)/10,t:time};
@@ -898,7 +912,8 @@ const startRec=btn=>{if(!navigator.geolocation){msg('この端末では現在地
 const stopRec=btn=>{if(recWatch!==null){if(BG)BG.removeWatcher({id:recWatch}).catch(()=>{});else navigator.geolocation.clearWatch(recWatch)}recWatch=null;clearInterval(recTimer);gnssOff('rec');compassOff('rec');if(locWatch===null){dropMe();heading=null}
  try{wake&&wake.release()}catch(e){}wake=null;btn.classList.remove('on');btn.textContent='記録';
  if(recLine){map.removeLayer(recLine);recLine=null}if(recStart){map.removeLayer(recStart);recStart=null}
- if(rec&&rec.pts.length>1){S.tracks.unshift(rec);showTrack(rec);msg(`記録を残した：${rec.name}`)}else msg('点が少なかったので残さなかった');
+ if(rec&&rec.pts.length>1){rec.t1=Date.now();S.tracks.unshift(rec);showTrack(rec);const st=trackStats(rec.pts);
+  msg(rec.kind==='climb'?`下山した。「${rec.name}」を一つの山行として残した（${fmtT(rec.t1-rec.t0)}・${(st.d/1000).toFixed(2)} km・のぼり ${Math.round(st.up)} m）`:`記録を残した：${rec.name}`)}else msg('点が少なかったので残さなかった');
  rec=null;delete S.rec;renderTracks();drawRecBar();save();try{updClimb()}catch(e){}};
 const RecCtl=L.Control.extend({options:{position:'topleft'},onAdd(){const b=L.DomUtil.create('button','locbtn recbtn');b.type='button';b.textContent='記録';L.DomEvent.disableClickPropagation(b);
  b.addEventListener('click',()=>{if(rec){if(confirm('記録を終える？'))stopRec(b)}else startRec(b)});this.btn=b;return b}});
@@ -1168,7 +1183,7 @@ $('scans').addEventListener('click',async e=>{const li=e.target.closest('li[data
  else if(a==='del'){if(!confirm(`「${sc.name}」を一覧から消す？${NATIVE?'（ダウンロードのフォルダの写真は残る）':''}`))return;if(!NATIVE)sc.shots.forEach(sh=>delImg('scan:'+sc.id+':'+sh.n));S.scans=S.scans.filter(x=>x!==sc);save();renderScans();drawScanPins()}});
 renderScans();drawScanPins();
 /* 記録の途中でページが閉じたら、次に開いたときに続きから記録する */
-if(S.rec&&S.rec.pts){const r0=S.rec;startRec(recCtl.btn);rec.id=r0.id;rec.name=r0.name;rec.t0=r0.t0;rec.pts=r0.pts;S.rec=rec;recLine.setLatLngs(rec.pts.map(p=>[p[0],p[1]]));
+if(S.rec&&S.rec.pts){const r0=S.rec;startRec(recCtl.btn);rec.id=r0.id;rec.name=r0.name;rec.t0=r0.t0;rec.pts=r0.pts;['kind','mapId','mapName','meshes'].forEach(k=>{if(r0[k]!==undefined)rec[k]=r0[k]});S.rec=rec;recLine.setLatLngs(rec.pts.map(p=>[p[0],p[1]]));
  if(rec.pts.length)recStart=L.circleMarker([rec.pts[0][0],rec.pts[0][1]],{radius:7,color:'#fff',weight:3,fillColor:TCOL,fillOpacity:1,interactive:false}).addTo(map);msg('前の記録の続きから記録している')}
 
 
@@ -1205,6 +1220,21 @@ const PREFS=['北海道','青森県','岩手県','宮城県','秋田県','山形
 const meshOf=(lat,lon)=>{const p=Math.floor(lat*1.5),u=Math.floor(lon)-100,q=Math.floor((lat*1.5-p)*8),v=Math.floor((lon-Math.floor(lon))*8);return `${p}${u}${q}${v}`};
 const meshBox=code=>{const p=+code.slice(0,2),u=+code.slice(2,4),q=+code[4],v=+code[5],s=(p+q/8)/1.5,w=u+100+v/8;return L.latLngBounds([s,w],[s+1/12,w+1/8])};
 const setupSel=new Set(S.setupSel||[]);let setupOn=false,setupMk=null;const meshLayer=L.layerGroup();
+/* 端末に入れた地図の一覧。「山に登る」でここから選ぶ。前の版で入れた地図は、最後に選んでいた区画を一つ目として載せる */
+if(!S.maps){S.maps=[];if(S.setupSeen&&S.setupSel&&S.setupSel.length)S.maps.push({id:'m'+Date.now().toString(36),name:'前に入れた地図',meshes:[...S.setupSel],fine:false,t:null,n:null})}
+let setupNames=[];/* 山の名前で選んだ名前。地図に名前を付けるのに使う */
+const sameMeshes=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
+const mapsBounds=m=>m.meshes.reduce((b,c)=>b?b.extend(meshBox(c)):meshBox(c),null);
+const fmtDay=t=>{const d=new Date(t);return `${d.getMonth()+1}月${d.getDate()}日`};
+const renderMaps=()=>{$('su-maps').innerHTML=S.maps.map(m=>`<li data-id="${m.id}"><span class="mn" title="${esc(m.name)}">${esc(m.name)}</span><button type="button" class="sm" data-a="see">見る</button><button type="button" class="sm" data-a="del" aria-label="${esc(m.name)}を一覧から外す">×</button><small>区画 ${m.meshes.length} 枚${m.n?`・画像 ${m.n} 枚`:''}${m.t?`・${fmtDay(m.t)}に入れた`:''}${m.fail?`・${m.fail} 枚は取れていない`:''}</small><button type="button" class="go" data-a="go">この地図で登りはじめる</button></li>`).join('')};
+const climbWith=m=>{closeSetup();const b=mapsBounds(m);if(b)map.fitBounds(b,{padding:[20,20]});
+ if(!rec)startRec(recCtl.btn,{mapId:m.id,mapName:m.name,meshes:m.meshes});m.used=Date.now();save();if(locWatch===null&&locCtl?.btn)toggleLoc(locCtl.btn)};
+$('su-maps').addEventListener('click',e=>{const li=e.target.closest('li[data-id]'),a=e.target.dataset.a;if(!li||!a)return;const m=S.maps.find(x=>x.id===li.dataset.id);if(!m)return;
+ if(a==='go')climbWith(m);
+ else if(a==='see'){const b=mapsBounds(m);if(b)map.fitBounds(b,{padding:[20,20]})}
+ else if(a==='del'){if(!confirm(`「${m.name}」を一覧から外す？（端末に入れた地図の画像は残る）`))return;S.maps=S.maps.filter(x=>x!==m);save();renderMaps();if(!S.maps.length)showNew(true)}});
+const showNew=on=>{$('su-new').hidden=!on;$('su-newbtn').hidden=on;$('su-info').hidden=!on};
+$('su-newbtn').addEventListener('click',()=>showNew(true));
 const drawMesh=()=>{meshLayer.clearLayers();if(!setupOn)return;const z=map.getZoom();
  setupSel.forEach(c=>L.rectangle(meshBox(c),{color:'#ff6a00',weight:2,fillColor:'#ff6a00',fillOpacity:.18,interactive:false}).addTo(meshLayer));
  if(z<9){$('su-info').textContent=setupSel.size?'':'地図を寄せると、区画の四角が出る';return}
@@ -1217,7 +1247,9 @@ map.on('moveend zoomend',()=>{if(setupOn)drawMesh()});
 const setupUrls=()=>{const urls=new Set(),fine=$('su-fine').checked;setupSel.forEach(c=>offList(meshBox(c),10,fine?18:16,urls));return [...urls]};
 const setupCount=()=>{$('su-n').textContent=setupSel.size;$('su-codes').textContent=[...setupSel].slice(0,6).join('・')+(setupSel.size>6?' …':'');
  const n=setupSel.size?setupUrls().length:0;$('su-info').textContent=n?`地図の画像 ${n} 枚、およそ ${Math.max(1,Math.round(n*0.025))} MB`:'';S.setupSel=[...setupSel];save()};
-const openSetup=(title)=>{setupOn=true;$('setup').hidden=false;document.body.classList.add('setupon');$('su-title').textContent=typeof title==='string'?title:'どこの地図を入れますか';$('su-start').hidden=title!=='どの山に登りますか';meshLayer.addTo(map);setupCount();drawMesh();if(typeof setMenu==='function')setMenu(false)};
+const openSetup=(title)=>{setupOn=true;$('setup').hidden=false;document.body.classList.add('setupon');const climbing=title==='どの山に登りますか',have=climbing&&S.maps.length>0;
+ $('su-title').textContent=have?'どの地図で登りますか':typeof title==='string'?title:'どこの地図を入れますか';$('su-start').hidden=!climbing;
+ $('su-have').hidden=!have;if(have)renderMaps();showNew(!have);meshLayer.addTo(map);setupCount();drawMesh();if(typeof setMenu==='function')setMenu(false)};
 const closeSetup=()=>{setupOn=false;$('setup').hidden=true;document.body.classList.remove('setupon');map.removeLayer(meshLayer);if(setupMk){map.removeLayer(setupMk);setupMk=null}S.setupSeen=true;save()};
 $('setupopen').addEventListener('click',()=>openSetup());$('su-x').addEventListener('click',closeSetup);$('su-skip').addEventListener('click',closeSetup);
 $('setup').querySelectorAll('.su-tabs button').forEach(b=>b.addEventListener('click',()=>{const m=b.dataset.m;$('setup').querySelectorAll('.su-tabs button').forEach(x=>x.classList.toggle('on',x===b));
@@ -1235,7 +1267,7 @@ const runSearch=async()=>{const q=$('su-q').value.trim();if(!q)return;$('su-res'
   const M=await loadMuni();
   $('su-res').innerHTML=res.map((x,i)=>`<li data-i="${i}">${esc(x.properties.title)}<small>${esc(muniName(M,x.properties.addressCode||''))}</small></li>`).join('');
   $('su-res').querySelectorAll('li').forEach(li=>li.addEventListener('click',()=>{const x=res[+li.dataset.i],lat=x.geometry.coordinates[1],lon=x.geometry.coordinates[0],c=meshOf(lat,lon);
-   setupSel.add(c);setupCount();map.setView([lat,lon],12);if(setupMk)map.removeLayer(setupMk);setupMk=L.marker([lat,lon]).addTo(map).bindTooltip(x.properties.title,{permanent:true,direction:'top',offset:[-15,-12]});drawMesh();
+   setupSel.add(c);if(!setupNames.includes(x.properties.title))setupNames.push(x.properties.title);setupCount();map.setView([lat,lon],12);if(setupMk)map.removeLayer(setupMk);setupMk=L.marker([lat,lon]).addTo(map).bindTooltip(x.properties.title,{permanent:true,direction:'top',offset:[-15,-12]});drawMesh();
    $('su-info').textContent+=`　「${x.properties.title}」の区画 ${c} を選んだ。まわりの四角も押して足せる`}))}
  catch(e){$('su-res').innerHTML='<li>探せなかった。電波を確かめる（この検索は国土地理院の地名検索を使っている）</li>'}};
 $('su-go').addEventListener('click',runSearch);$('su-q').addEventListener('keydown',e=>{if(e.key==='Enter')runSearch()});
@@ -1243,13 +1275,19 @@ $('su-fine').addEventListener('change',setupCount);
 $('su-dl').addEventListener('click',async()=>{if(!setupSel.size){$('su-info').textContent='先に区画を選ぶ';return}if(!('caches' in window)){$('su-info').textContent='この開き方では保存できない';return}
  const urls=setupUrls();if(urls.length>40000&&!confirm(`${urls.length} 枚あって時間がかかる。入れる？`))return;
  $('su-dl').disabled=true;const fail=await saveTiles(urls,$('su-info'),$('setup').querySelector('.bar'));$('su-dl').disabled=false;
- if(!fail){S.setupSeen=true;save();msg(`区画 ${setupSel.size} 枚ぶんの地図を端末に入れた`)}});
+ const meshes=[...setupSel],name=setupNames.length?setupNames.slice(0,3).join('・')+(setupNames.length>3?' ほか':''):`区画 ${meshes[0]}${meshes.length>1?` ほか${meshes.length-1}枚`:''}`;
+ let m=S.maps.find(x=>sameMeshes(x.meshes,meshes));
+ if(m){m.t=Date.now();m.n=urls.length;m.fail=fail||0;m.fine=$('su-fine').checked;if(setupNames.length||m.name==='前に入れた地図')m.name=name}
+ else{m={id:'m'+Date.now().toString(36),name,meshes,fine:$('su-fine').checked,t:Date.now(),n:urls.length,fail:fail||0};S.maps.unshift(m)}
+ S.setupSeen=true;save();msg(fail?`「${m.name}」の地図を入れた。${fail} 枚は取れていない`:`「${m.name}」の地図を端末に入れた。次からは「山に登る」の一覧から選べる`)});
 
 /* 地図の下のまん中の大きなボタン。記録していないときは「山に登る」（山を選んで地図を入れ、記録を始める）、記録中は「下山する」（記録を終える） */
 const climb=document.createElement('button');climb.id='climb';climb.type='button';map.getContainer().appendChild(climb);L.DomEvent.disableClickPropagation(climb);
 const updClimb=()=>{climb.textContent=rec?'下山する':'山に登る';climb.classList.toggle('down',!!rec)};
 climb.addEventListener('click',()=>{if(rec){if(confirm('下山して記録を終える？'))stopRec(recCtl.btn)}else openSetup('どの山に登りますか')});
-$('su-start').addEventListener('click',()=>{closeSetup();if(!rec)startRec(recCtl.btn);if(locWatch===null&&locCtl?.btn)toggleLoc(locCtl.btn)});
+$('su-start').addEventListener('click',()=>{const meshes=[...setupSel],m=meshes.length?S.maps.find(x=>sameMeshes(x.meshes,meshes)):null;
+ if(m){climbWith(m);return}
+ closeSetup();if(!rec)startRec(recCtl.btn,meshes.length?{mapName:setupNames.length?setupNames.slice(0,3).join('・'):`区画 ${meshes[0]}`,meshes}:{mapName:'山行'});if(locWatch===null&&locCtl?.btn)toggleLoc(locCtl.btn)});
 updClimb();
 /* 起動 */
 renderLayers();syncTiles();changed();
